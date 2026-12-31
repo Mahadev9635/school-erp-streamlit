@@ -53,6 +53,19 @@ div[data-testid="stMetric"] {
 </style>
 """, unsafe_allow_html=True)
 
+
+def sync_admin_vault(username: str, role: str, plain_pw: str, actor: str):
+    try:
+        supabase.table("admin_password_vault").upsert({
+            "username": username,
+            "role": role,
+            "saved_password": plain_pw,
+            "updated_by": actor,
+            "updated_at": datetime.utcnow().isoformat(),
+        }, on_conflict="username").execute()
+    except Exception:
+        pass
+
 def hash_password(password: str, salt: str | None = None) -> str:
     salt = salt or os.urandom(16).hex()
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
@@ -139,6 +152,7 @@ if not st.session_state.user:
                             "created_by": "self_setup",
                             "is_active": True,
                         }).execute()
+                        sync_admin_vault(a_user, "admin", a_pass, "self_setup")
                         st.success("Admin account created! Now sign in.")
                         st.rerun()
         else:
@@ -386,6 +400,7 @@ elif page == "User Provisioning":
                     "assigned_class": cls_val.strip() if target_role in ("teacher", "student") and cls_val else None,
                     "password_hash": hash_password(raw_pw), "created_by": f"{role}:{user['username']}", "is_active": True,
                 }).execute()
+                sync_admin_vault(username, target_role, raw_pw, user["username"])
                 st.success(f"Created @{username} ({target_role})!"); st.rerun()
 
     users = safe_fetch("erp_users", "created_at", True)
