@@ -1,0 +1,374 @@
+﻿import hashlib
+import hmac
+import math
+import os
+import time
+from datetime import datetime
+import pandas as pd
+import streamlit as st
+from supabase import create_client
+from streamlit_js_eval import get_geolocation
+
+SUPABASE_URL = "https://irxktcazpvosqirnusgb.supabase.co"
+SUPABASE_KEY = "sb_publishable_Xk43voAGfclUqcVK5wnSUQ_fFicU0Vn"
+CAMPUS_IMAGE_URL = "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1400&q=85"
+
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+st.set_page_config(page_title="VidyaOS Campus ERP", page_icon="🎓", layout="wide")
+
+st.markdown("""
+<style>
+:root {
+  --navy: #0B2545;
+  --royal: #134074;
+  --gold: #D97706;
+  --bg: #F1F5F9;
+  --card: #FFFFFF;
+  --text: #0F172A;
+  --muted: #475569;
+  --border: #CBD5E1;
+}
+.stApp {
+  background: var(--bg);
+  color: var(--text);
+}
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #0B2545 0%, #134074 100%);
+  color: #FFFFFF;
+}
+[data-testid="stSidebar"] * {
+  color: #F8FAFC !important;
+}
+[data-testid="stSidebar"] .stSelectbox > div > div {
+  background-color: rgba(255,255,255,0.12) !important;
+  border-color: rgba(255,255,255,0.28) !important;
+}
+.erp-topbar {
+  background: linear-gradient(90deg, #0B2545 0%, #1D4E89 100%);
+  color: #FFFFFF;
+  padding: 18px 24px;
+  border-radius: 14px;
+  border-left: 6px solid #D97706;
+  margin-bottom: 18px;
+  box-shadow: 0 8px 22px rgba(11, 37, 69, 0.16);
+}
+.erp-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+.campus-hero {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 410px;
+  box-shadow: 0 12px 30px rgba(11, 37, 69, 0.22);
+  border: 2px solid #0B2545;
+}
+.campus-hero img {
+  width: 100%;
+  height: 410px;
+  object-fit: cover;
+  display: block;
+}
+.campus-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11,37,69,0.25) 0%, rgba(11,37,69,0.88) 100%);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 28px;
+}
+.role-pill {
+  display: inline-block;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+div[data-testid="stMetric"] {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-top: 4px solid #134074;
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+</style>
+""", unsafe_allow_html=True)
+
+def hash_password(password: str, salt: str | None = None) -> str:
+    salt = salt or os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"{salt}${dk}"
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    if "$" not in stored_hash:
+        return False
+    salt, expected = stored_hash.split("$", 1)
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return hmac.compare_digest(actual, expected)
+
+def haversine_m(lat1, lon1, lat2, lon2):
+    R = 6371000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin(math.radians(lat2 - lat1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+def safe_fetch(table_name, order_col=None, desc=True, limit=None):
+    try:
+        q = supabase.table(table_name).select("*")
+        if order_col:
+            q = q.order(order_col, desc=desc)
+        if limit:
+            q = q.limit(limit)
+        return q.execute().data or []
+    except Exception:
+        return []
+
+def get_settings():
+    res = supabase.table("school_settings").select("*").eq("id", 1).execute().data
+    return res[0] if res else None
+
+def ensure_bootstrap_admin():
+    users = safe_fetch("erp_users")
+    if not any(u.get("role") == "admin" for u in users):
+        try:
+            supabase.table("erp_users").upsert({
+                "username": "admin",
+                "full_name": "System Admin",
+                "role": "admin",
+                "assigned_class": None,
+                "password_hash": hash_password("Admin@123"),
+                "created_by": "system",
+                "is_active": True,
+            }, on_conflict="username").execute()
+        except Exception:
+            pass
+
+ensure_bootstrap_admin()
+settings = get_settings()
+school_title = settings["school_name"] if settings else "VidyaOS Campus ERP"
+
+if "user" not in st.session_state:
+    st.session_state.user = None
+
+if not st.session_state.user:
+    st.markdown(f"""
+    <div class="erp-topbar">
+      <h2 style="margin:0;color:#FFFFFF;">🎓 {school_title} — Unified Academic ERP Portal</h2>
+      <div style="font-size:13px;opacity:0.9;margin-top:4px;">Admin • Principal • Faculty • Student Management System</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    col_img, col_login = st.columns([1.35, 1], gap="large")
+    with col_img:
+        st.markdown(f"""
+        <div class="campus-hero">
+          <img src="{CAMPUS_IMAGE_URL}" alt="School Campus">
+          <div class="campus-overlay">
+            <span style="color:#FCD34D;font-weight:700;font-size:13px;letter-spacing:1px;">CAMPUS PORTAL</span>
+            <h2 style="margin:6px 0 8px 0;color:#FFFFFF;">{school_title}</h2>
+            <p style="margin:0;font-size:14px;opacity:0.92;">Secure role-based ERP with Live GPS Camera Attendance, Class-Scoped Student Access, Fees & Payroll.</p>
+          </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col_login:
+        st.markdown('<div class="erp-card"><h3 style="margin:0 0 6px 0;color:#0B2545;">Portal Sign In</h3><p style="margin:0 0 12px 0;color:#475569;font-size:13px;">Enter your institutional username and password</p></div>', unsafe_allow_html=True)
+        with st.form("login_form"):
+            username = st.text_input("Username / Login ID").strip().lower()
+            password = st.text_input("Password", type="password")
+            if st.form_submit_button("Sign In to ERP", type="primary", use_container_width=True):
+                rows = supabase.table("erp_users").select("*").eq("username", username).eq("is_active", True).execute().data or []
+                if rows and verify_password(password, rows[0]["password_hash"]):
+                    st.session_state.user = rows[0]
+                    st.rerun()
+                else:
+                    st.error("Invalid username or password.")
+        st.info("Default Admin Login: `admin` / `Admin@123` (change after first login).")
+    st.stop()
+
+user = st.session_state.user
+role = user["role"]
+assigned_class = user.get("assigned_class")
+
+with st.sidebar:
+    st.markdown(f"### 🎓 {school_title}")
+    st.markdown(f"**{user['full_name']}**")
+    st.caption(f"@{user['username']}  •  {role.upper()}")
+    if role in ("teacher", "student") and assigned_class:
+        st.caption(f"Assigned Class: **{assigned_class}**")
+    st.divider()
+
+    nav = ["Overview", "Students & Fees"]
+    if role in ("admin", "principal", "teacher"):
+        nav.insert(1, "Live Camera Attendance")
+        nav.append("User Provisioning")
+    if role in ("admin", "principal"):
+        nav.extend(["Payroll & Expenses", "CCTV", "School Location Settings"])
+    page = st.radio("ERP Modules", nav)
+
+    st.divider()
+    if st.button("Sign Out", use_container_width=True):
+        st.session_state.user = None
+        st.rerun()
+
+st.markdown(f"""
+<div class="erp-topbar">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div>
+      <h2 style="margin:0;color:#FFFFFF;">🎓 {school_title}</h2>
+      <div style="font-size:13px;opacity:0.9;">{page} • Welcome, {user['full_name']}</div>
+    </div>
+    <span class="role-pill">{role.upper()}</span>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+
+if page == "Overview":
+    students = safe_fetch("students")
+    if role == "teacher" and assigned_class:
+        students = [s for s in students if s.get("class_name") == assigned_class]
+    elif role == "student":
+        students = [s for s in students if s.get("full_name", "").lower() == user["full_name"].lower() or (assigned_class and s.get("class_name") == assigned_class)]
+    expenses = safe_fetch("expenses") if role in ("admin", "principal") else []
+    att = safe_fetch("teacher_attendance", "captured_at", True, 50)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Students", len(students))
+    c2.metric("Monthly Fee Volume", f"₹{sum(float(s.get('monthly_fee') or 0) for s in students):,.0f}")
+    c3.metric("Expenses / Payroll", f"₹{sum(float(e.get('amount') or 0) for e in expenses):,.0f}" if role in ("admin", "principal") else "Restricted")
+    c4.metric("Verified Check-ins", sum(1 for a in att if a.get("status") == "present"))
+
+elif page == "User Provisioning":
+    if role == "admin":
+        allowed_roles = ["principal"]
+        st.info("Admin can create & manage **Principal** accounts.")
+    elif role == "principal":
+        allowed_roles = ["teacher"]
+        st.info("Principal can create & manage **Teacher** accounts with an assigned class.")
+    elif role == "teacher":
+        allowed_roles = ["student"]
+        st.info(f"Teacher can create & manage **Student** accounts strictly for class: **{assigned_class or 'Unassigned'}**.")
+    else:
+        st.error("Access denied."); st.stop()
+
+    with st.form("create_user_form", clear_on_submit=True):
+        c1, c2, c3 = st.columns(3)
+        full_name = c1.text_input("Full Name")
+        username = c2.text_input("Login Username").strip().lower()
+        raw_pw = c3.text_input("Password", type="password")
+        target_role = st.selectbox("Role", allowed_roles)
+        if target_role == "student" and role == "teacher":
+            cls_val = assigned_class
+            st.text_input("Assigned Class (Locked)", value=cls_val or "", disabled=True)
+        else:
+            cls_val = st.text_input("Assigned Class", value=assigned_class or "Class 8")
+        if st.form_submit_button("Create Account", type="primary"):
+            if not full_name.strip() or not username or len(raw_pw) < 6:
+                st.error("Name, username, and at least 6-char password are required.")
+            else:
+                supabase.table("erp_users").insert({
+                    "username": username,
+                    "full_name": full_name.strip(),
+                    "role": target_role,
+                    "assigned_class": cls_val.strip() if target_role in ("teacher", "student") and cls_val else None,
+                    "password_hash": hash_password(raw_pw),
+                    "created_by": f"{role}:{user['username']}",
+                    "is_active": True,
+                }).execute()
+                st.success(f"{target_role.upper()} account created for @{username}!")
+                st.rerun()
+
+    users = safe_fetch("erp_users", "created_at", True)
+    if role == "teacher":
+        users = [u for u in users if u.get("role") == "student" and u.get("assigned_class") == assigned_class]
+    elif role == "principal":
+        users = [u for u in users if u.get("role") in ("teacher", "student")]
+    if users:
+        st.dataframe(pd.DataFrame(users)[["username", "full_name", "role", "assigned_class", "created_by", "is_active"]], use_container_width=True)
+
+elif page == "School Location Settings":
+    if role not in ("admin", "principal"):
+        st.error("Access denied."); st.stop()
+    with st.form("loc_form"):
+        s_name = st.text_input("School Name", value=settings["school_name"] if settings else "")
+        c1, c2, c3 = st.columns(3)
+        lat = c1.number_input("Latitude", value=float(settings["latitude"]) if settings else 27.85, format="%.6f")
+        lng = c2.number_input("Longitude", value=float(settings["longitude"]) if settings else 79.75, format="%.6f")
+        rad = c3.number_input("Radius (m)", min_value=20, max_value=2000, value=int(settings["radius_meters"]) if settings else 200, step=10)
+        if st.form_submit_button("Save School Location", type="primary") and s_name.strip():
+            supabase.table("school_settings").upsert({"id": 1, "school_name": s_name.strip(), "latitude": lat, "longitude": lng, "radius_meters": int(rad)}).execute()
+            st.success("Saved!"); st.rerun()
+
+elif page == "Live Camera Attendance":
+    if not settings:
+        st.error("Save School Location Settings first."); st.stop()
+    loc = get_geolocation()
+    user_lat = user_lng = dist = None
+    in_radius = False
+    if loc and "coords" in loc:
+        user_lat, user_lng = loc["coords"]["latitude"], loc["coords"]["longitude"]
+        dist = round(haversine_m(user_lat, user_lng, settings["latitude"], settings["longitude"]))
+        in_radius = dist <= settings["radius_meters"]
+        (st.success if in_radius else st.error)(f"{'Inside' if in_radius else 'Outside'} campus ({dist}m / {settings['radius_meters']}m)")
+    photo = st.camera_input("Take Live Photo (Camera Only)")
+    if photo is not None and user_lat is not None and st.button("Submit Attendance", type="primary"):
+        path = f"teacher-{int(time.time())}.jpg"
+        supabase.storage.from_("attendance-photos").upload(path, photo.getvalue(), {"content-type": "image/jpeg"})
+        pub_url = supabase.storage.from_("attendance-photos").get_public_url(path)
+        supabase.table("teacher_attendance").insert({"status": "present" if in_radius else "flagged", "latitude": user_lat, "longitude": user_lng, "distance_meters": dist, "live_photo_url": pub_url}).execute()
+        st.success("Attendance saved!"); st.rerun()
+
+elif page == "Students & Fees":
+    students = safe_fetch("students", "created_at", True)
+    if role == "teacher":
+        if not assigned_class:
+            st.warning("No class assigned."); st.stop()
+        with st.form("add_student_scoped", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            name, roll, fee = c1.text_input("Student Name"), c2.text_input("Roll No"), c3.number_input("Monthly Fee (₹)", min_value=0, value=1500, step=100)
+            if st.form_submit_button("Add Student", type="primary") and name.strip() and roll.strip():
+                supabase.table("students").insert({"full_name": name.strip(), "class_name": assigned_class, "roll_no": roll.strip(), "monthly_fee": fee}).execute()
+                st.rerun()
+        students = [s for s in students if s.get("class_name") == assigned_class]
+    elif role == "student":
+        students = [s for s in students if s.get("full_name", "").lower() == user["full_name"].lower() or (assigned_class and s.get("class_name") == assigned_class)]
+    if students:
+        st.dataframe(pd.DataFrame(students), use_container_width=True)
+        labels = [f"{s['full_name']} ({s.get('class_name','')} - {s.get('roll_no','')})" for s in students]
+        sel = st.selectbox("Download Fee Receipt", labels)
+        s = students[labels.index(sel)]
+        receipt = f"=== {school_title} RECEIPT ===\nDate: {datetime.now():%d-%m-%Y %H:%M}\nStudent: {s['full_name']}\nClass: {s.get('class_name','')}\nFee: INR {s.get('monthly_fee',0)}\n"
+        st.download_button("Download Receipt (.txt)", data=receipt, file_name=f"receipt_{s.get('roll_no','stu')}.txt")
+    else:
+        st.info("No student records in your scope.")
+
+elif page == "Payroll & Expenses":
+    if role not in ("admin", "principal"):
+        st.error("Access denied."); st.stop()
+    with st.form("add_exp", clear_on_submit=True):
+        c1, c2 = st.columns([3, 1])
+        title, amt = c1.text_input("Payroll / Expense Note"), c2.number_input("Amount (₹)", min_value=0, value=5000, step=100)
+        if st.form_submit_button("Save", type="primary") and title.strip():
+            supabase.table("expenses").insert({"title": title.strip(), "category": "Payroll/Operations", "amount": amt}).execute()
+            st.rerun()
+    ex = safe_fetch("expenses", "created_at", True)
+    if ex:
+        st.dataframe(pd.DataFrame(ex), use_container_width=True)
+
+elif page == "CCTV":
+    if role not in ("admin", "principal"):
+        st.error("Access denied."); st.stop()
+    cols = st.columns(2)
+    for i, cam in enumerate(["Main Gate CAM-01", "Corridor CAM-02", "Office CAM-03", "Playground CAM-04"]):
+        cols[i % 2].info(f"📹 **{cam}** — ● RTSP Ready")

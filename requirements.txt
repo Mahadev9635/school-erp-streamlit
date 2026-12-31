@@ -1,0 +1,4 @@
+﻿streamlit
+supabase
+streamlit-js-eval
+pandas
