@@ -86,19 +86,10 @@ def get_settings():
     res = supabase.table("school_settings").select("*").eq("id", 1).execute().data
     return res[0] if res else None
 
-def ensure_bootstrap_admin():
+def has_admin_account() -> bool:
     users = safe_fetch("erp_users")
-    if not any(u.get("role") == "admin" for u in users):
-        try:
-            supabase.table("erp_users").upsert({
-                "username": "admin", "full_name": "System Admin", "role": "admin",
-                "assigned_class": None, "password_hash": hash_password("Admin@123"),
-                "created_by": "system", "is_active": True,
-            }, on_conflict="username").execute()
-        except Exception:
-            pass
+    return any(u.get("role") == "admin" and u.get("is_active", True) for u in users)
 
-ensure_bootstrap_admin()
 settings = get_settings()
 school_title = settings["school_name"] if settings else "VidyaOS Campus ERP"
 
@@ -125,18 +116,43 @@ if not st.session_state.user:
         </div>
         """, unsafe_allow_html=True)
     with col_login:
-        st.markdown('<div class="erp-card"><h3 style="margin:0 0 6px 0;color:#0B2545;">Portal Sign In</h3><p style="margin:0 0 12px 0;color:#475569;font-size:13px;">Sign in with your assigned credentials</p></div>', unsafe_allow_html=True)
-        with st.form("login_form"):
-            username = st.text_input("Username").strip().lower()
-            password = st.text_input("Password", type="password")
-            if st.form_submit_button("Sign In", type="primary", use_container_width=True):
-                rows = supabase.table("erp_users").select("*").eq("username", username).eq("is_active", True).execute().data or []
-                if rows and verify_password(password, rows[0]["password_hash"]):
-                    st.session_state.user = rows[0]
-                    st.rerun()
-                else:
-                    st.error("Invalid username or password.")
-        st.info("Bootstrap Admin: `admin` / `Admin@123`")
+        admin_exists = has_admin_account()
+        if not admin_exists:
+            st.markdown('<div class="erp-card"><h3 style="margin:0 0 6px 0;color:#0B2545;">First-Time Admin Setup</h3><p style="margin:0 0 12px 0;color:#475569;font-size:13px;">Create your own Admin username and password to initialize the ERP.</p></div>', unsafe_allow_html=True)
+            with st.form("setup_admin_form"):
+                a_name = st.text_input("Admin Full Name")
+                a_user = st.text_input("Create Admin Username").strip().lower()
+                a_pass = st.text_input("Create Admin Password (min 6 chars)", type="password")
+                a_pass2 = st.text_input("Confirm Password", type="password")
+                if st.form_submit_button("Create Admin Account", type="primary", use_container_width=True):
+                    if not a_name.strip() or not a_user or len(a_pass) < 6:
+                        st.error("Name, username, and at least 6-character password are required.")
+                    elif a_pass != a_pass2:
+                        st.error("Passwords do not match.")
+                    else:
+                        supabase.table("erp_users").insert({
+                            "username": a_user,
+                            "full_name": a_name.strip(),
+                            "role": "admin",
+                            "assigned_class": None,
+                            "password_hash": hash_password(a_pass),
+                            "created_by": "self_setup",
+                            "is_active": True,
+                        }).execute()
+                        st.success("Admin account created! Now sign in.")
+                        st.rerun()
+        else:
+            st.markdown('<div class="erp-card"><h3 style="margin:0 0 6px 0;color:#0B2545;">Portal Sign In</h3><p style="margin:0 0 12px 0;color:#475569;font-size:13px;">Sign in with your assigned credentials</p></div>', unsafe_allow_html=True)
+            with st.form("login_form"):
+                username = st.text_input("Username").strip().lower()
+                password = st.text_input("Password", type="password")
+                if st.form_submit_button("Sign In", type="primary", use_container_width=True):
+                    rows = supabase.table("erp_users").select("*").eq("username", username).eq("is_active", True).execute().data or []
+                    if rows and verify_password(password, rows[0]["password_hash"]):
+                        st.session_state.user = rows[0]
+                        st.rerun()
+                    else:
+                        st.error("Invalid username or password.")
     st.stop()
 
 user = st.session_state.user
@@ -152,13 +168,13 @@ with st.sidebar:
     st.divider()
 
     if role == "accountant":
-        nav = ["Overview", "Fees & Receipts", "Notices & Circulars"]
+        nav = ["Overview", "Fees & Receipts", "Notices & Circulars", "Account Security"]
     elif role == "student":
-        nav = ["Overview", "Student Attendance", "Exam Marks", "Fees & Receipts", "Notices & Circulars", "Leave Requests"]
+        nav = ["Overview", "Student Attendance", "Exam Marks", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
     elif role == "teacher":
-        nav = ["Overview", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Notices & Circulars", "Leave Requests", "User Provisioning"]
+        nav = ["Overview", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
     else:
-        nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "CCTV", "School Location Settings"]
+        nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "CCTV", "School Location Settings", "Account Security"]
 
     page = st.radio("ERP Modules", nav)
     st.divider()
@@ -183,7 +199,24 @@ fees_all = safe_fetch("fee_payments", "paid_at", True)
 stu_att_all = safe_fetch("student_attendance", "created_at", True)
 marks_all = safe_fetch("exam_marks", "created_at", True)
 
-if page == "Overview":
+if page == "Account Security":
+    st.subheader("🔑 Change Password")
+    with st.form("change_pw_form", clear_on_submit=True):
+        cur_pw = st.text_input("Current Password", type="password")
+        new_pw = st.text_input("New Password (min 6 chars)", type="password")
+        new_pw2 = st.text_input("Confirm New Password", type="password")
+        if st.form_submit_button("Update Password", type="primary"):
+            if not verify_password(cur_pw, user["password_hash"]):
+                st.error("Current password is incorrect.")
+            elif len(new_pw) < 6 or new_pw != new_pw2:
+                st.error("New passwords must match and be at least 6 characters.")
+            else:
+                new_hash = hash_password(new_pw)
+                supabase.table("erp_users").update({"password_hash": new_hash}).eq("id", user["id"]).execute()
+                st.session_state.user["password_hash"] = new_hash
+                st.success("Password updated successfully!")
+
+elif page == "Overview":
     scoped_students = [s for s in students_all if s.get("class_name") == assigned_class] if role == "teacher" and assigned_class else students_all
     collected = sum(float(f.get("amount_paid") or 0) for f in fees_all)
     expenses_total = sum(float(e.get("amount") or 0) for e in safe_fetch("expenses")) if role in ("admin", "principal") else 0
