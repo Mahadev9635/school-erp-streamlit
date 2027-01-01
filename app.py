@@ -262,9 +262,9 @@ with st.sidebar:
     st.divider()
 
     if role == "accountant":
-        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Admission Form", "Fee Due Tracker", "Notices & Circulars", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Admission Form", "Fee Due Tracker", "Fee Concessions", "Certificate & Doc Desk", "Notices & Circulars", "Account Security"]
     elif role == "student":
-        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Test Section", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Test Section", "PTM & Alerts", "Certificate & Doc Desk", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
     elif role == "teacher":
         nav = ["Overview", "AI Campus Bot", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Exams & Admit Cards", "Timetable", "Admission Form", "Homework & Study Material", "Test Section", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
     else:
@@ -830,6 +830,100 @@ elif page == "Test Section":
             subs = [s for s in subs if (s.get("class_name") or "").strip().lower() == assigned_class.strip().lower()]
         st.caption("Student Test Submissions")
         st.dataframe(pd.DataFrame(subs) if subs else pd.DataFrame(), use_container_width=True)
+
+
+elif page == "Fee Concessions":
+    st.subheader("??? Fee Concessions & Scholarships")
+    if role in ("admin", "principal", "accountant"):
+        with st.form("add_conc", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            s_n = c1.text_input("Student Name")
+            c_n = c2.text_input("Class", "Class 8")
+            amt = c3.number_input("Discount Amount (INR)", min_value=0.0, value=500.0)
+            rsn = st.text_input("Reason (e.g. Merit, Sibling, EWS)")
+            if st.form_submit_button("Save Concession", type="primary") and s_n.strip() and rsn.strip():
+                supabase.table("fee_concessions").insert({
+                    "student_name": s_n.strip(),
+                    "class_name": c_n.strip(),
+                    "discount_amount": float(amt),
+                    "reason": rsn.strip(),
+                    "approved_by": f"{role}:{user['username']}",
+                }).execute()
+                log_audit(user["username"], role, "CONCESSION_ADD", f"{s_n} - Rs.{amt}")
+                st.rerun()
+    rows = safe_fetch("fee_concessions", "created_at", True, 200)
+    if role == "student":
+        rows = [r for r in rows if (r.get("student_name") or "").strip().lower() == user["full_name"].strip().lower()]
+    st.dataframe(pd.DataFrame(rows) if rows else pd.DataFrame(), use_container_width=True)
+
+elif page == "Certificate & Doc Desk":
+    st.subheader("?? Bonafide / TC / Document Requests")
+    with st.form("req_doc", clear_on_submit=True):
+        c1, c2, c3 = st.columns(3)
+        s_n = c1.text_input("Student Name", value=user["full_name"] if role == "student" else "")
+        c_n = c2.text_input("Class", value=assigned_class or "Class 8")
+        d_t = c3.selectbox("Document Type", ["Bonafide Certificate", "Transfer Certificate (TC)", "Character Certificate", "Fee Structure"])
+        rmk = st.text_input("Remarks")
+        if st.form_submit_button("Submit Request", type="primary") and s_n.strip():
+            supabase.table("doc_requests").insert({
+                "student_name": s_n.strip(),
+                "class_name": c_n.strip(),
+                "doc_type": d_t,
+                "remarks": rmk.strip(),
+                "status": "pending",
+                "requested_by": user["username"],
+            }).execute()
+            log_audit(user["username"], role, "DOC_REQ", f"{s_n} - {d_t}")
+            st.rerun()
+    rows = safe_fetch("doc_requests", "created_at", True, 200)
+    if role == "teacher" and assigned_class:
+        rows = [r for r in rows if (r.get("class_name") or "").strip().lower() == assigned_class.strip().lower()]
+    if role == "student":
+        rows = [r for r in rows if r.get("requested_by") == user["username"]]
+    st.dataframe(pd.DataFrame(rows) if rows else pd.DataFrame(), use_container_width=True)
+    if role in ("admin", "principal") and rows:
+        req_ids = [r["id"] for r in rows]
+        sel_id = st.selectbox("Update Request Status (ID)", req_ids)
+        new_st = st.selectbox("Status", ["approved", "rejected", "issued"])
+        if st.button("Update Doc Status"):
+            supabase.table("doc_requests").update({"status": new_st}).eq("id", sel_id).execute()
+            log_audit(user["username"], role, "DOC_STATUS", f"#{sel_id} -> {new_st}")
+            st.rerun()
+
+elif page == "PTM & Alerts":
+    st.subheader("?? PTM Planner & Parent Alert Templates")
+    if role in ("admin", "principal", "teacher"):
+        with st.form("add_ptm", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            ttl = c1.text_input("Event / PTM Title", "Monthly PTM")
+            c_sc = c2.text_input("Class Scope", value=assigned_class or "All Classes")
+            ev_d = c3.date_input("Date")
+            slot = st.text_input("Time Slots", "09:30 AM - 01:00 PM")
+            if st.form_submit_button("Publish Event", type="primary") and ttl.strip():
+                supabase.table("ptm_events").insert({
+                    "title": ttl.strip(),
+                    "class_scope": c_sc.strip(),
+                    "event_date": str(ev_d),
+                    "slot_info": slot.strip(),
+                    "created_by": user["username"],
+                }).execute()
+                log_audit(user["username"], role, "PTM_ADD", ttl)
+                st.rerun()
+    ev_rows = safe_fetch("ptm_events", "event_date", False, 100)
+    st.dataframe(pd.DataFrame(ev_rows) if ev_rows else pd.DataFrame(), use_container_width=True)
+
+    st.divider()
+    st.caption("Copy-Ready Parent WhatsApp / SMS Alert Drafts")
+    alert_type = st.selectbox("Alert Type", ["Absent Alert", "Fee Due Reminder", "PTM Invitation"])
+    stu_input = st.text_input("Student Name", "Student")
+    cls_input = st.text_input("Class", assigned_class or "Class 8")
+    if alert_type == "Absent Alert":
+        msg = f"SPRL Convent School: {stu_input} ({cls_input}) aaj absent hai. Kripya reason update karein."
+    elif alert_type == "Fee Due Reminder":
+        msg = f"SPRL Convent School: {stu_input} ({cls_input}) ki school fee pending hai. Kripya fees desk par sampark karein."
+    else:
+        msg = f"SPRL Convent School: {cls_input} ke parents ko PTM ke liye amantrit kiya jata hai."
+    st.code(msg, language="text")
 
 elif page == "CCTV":
     if role not in ("admin", "principal"):
