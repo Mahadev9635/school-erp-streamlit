@@ -145,6 +145,25 @@ def sprl_local_ai_bot(query: str, role: str, username: str, full_name: str, assi
         "Yeh pooch sakte hain: 'fee defaulters', 'timetable', 'homework', 'exam dates', 'attendance', 'marks', ya 'notices'."
     )
 
+
+def get_school_media():
+    rows = safe_fetch("school_settings", "id", False, 1)
+    if rows:
+        r = rows[0]
+        return (
+            r.get("school_photo_url") or "",
+            r.get("students_photo_url") or "",
+            r.get("media_editors") or "",
+        )
+    return "", "", ""
+
+def can_manage_media(role: str, username: str) -> bool:
+    if role in ("admin", "principal"):
+        return True
+    _, _, editors = get_school_media()
+    allowed = [e.strip().lower() for e in editors.split(",") if e.strip()]
+    return username.strip().lower() in allowed
+
 def safe_fetch(table_name, order_col=None, desc=True, limit=None):
     try:
         q = supabase.table(table_name).select("*")
@@ -243,11 +262,11 @@ with st.sidebar:
     st.divider()
 
     if role == "accountant":
-        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Fee Due Tracker", "Notices & Circulars", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Admission Form", "Fee Due Tracker", "Notices & Circulars", "Account Security"]
     elif role == "student":
-        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Test Section", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
     elif role == "teacher":
-        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Exams & Admit Cards", "Timetable", "Admission Form", "Homework & Study Material", "Test Section", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
     else:
         nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "AI Campus Bot", "Fee Due Tracker", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "CCTV", "School Location Settings", "Audit Logs", "Account Security"]
 
@@ -292,6 +311,9 @@ if page == "Account Security":
                 st.success("Password updated successfully!")
 
 elif page == "Overview":
+    _, _stu_photo, _ = get_school_media()
+    if _stu_photo:
+        st.image(_stu_photo, caption="SPRL Convent School ? Students", use_container_width=True)
     scoped_students = [s for s in students_all if s.get("class_name") == assigned_class] if role == "teacher" and assigned_class else students_all
     collected = sum(float(f.get("amount_paid") or 0) for f in fees_all)
     expenses_total = sum(float(e.get("amount") or 0) for e in safe_fetch("expenses")) if role in ("admin", "principal") else 0
@@ -655,6 +677,159 @@ elif page == "Audit Logs":
     st.subheader("???? Admin Audit Trail")
     logs = safe_fetch("audit_logs", "created_at", True, 200)
     st.dataframe(pd.DataFrame(logs) if logs else pd.DataFrame(), use_container_width=True)
+
+
+elif page == "Campus Photos & Branding":
+    if not can_manage_media(role, user["username"]):
+        st.error("Sirf Admin, Principal, ya unke appointed user hi photos change kar sakte hain.")
+        st.stop()
+    st.subheader("??? School & Students Photo Branding")
+    cur_school, cur_students, cur_editors = get_school_media()
+    with st.form("branding_media_form"):
+        new_school = st.text_input("Login Page School Photo URL", value=cur_school, placeholder="https://.../school-building.jpg")
+        new_students = st.text_input("Portal Inside Students Photo URL", value=cur_students, placeholder="https://.../students.jpg")
+        new_editors = st.text_input(
+            "Appointed Users (comma-separated usernames who can edit photos)",
+            value=cur_editors,
+            disabled=(role not in ("admin", "principal")),
+            placeholder="e.g. clerk1, teacher_rahul"
+        )
+        if st.form_submit_button("Save Photos & Permissions", type="primary"):
+            rows = safe_fetch("school_settings", "id", False, 1)
+            payload = {
+                "school_photo_url": new_school.strip(),
+                "students_photo_url": new_students.strip(),
+                "media_editors": (new_editors if role in ("admin", "principal") else cur_editors).strip(),
+            }
+            if rows:
+                supabase.table("school_settings").update(payload).eq("id", rows[0]["id"]).execute()
+            else:
+                payload["school_name"] = "SPRL Convent School"
+                supabase.table("school_settings").insert(payload).execute()
+            log_audit(user["username"], role, "BRANDING_UPDATE", "Updated school/students photos")
+            st.success("Photos & permissions saved!")
+            st.rerun()
+    c1, c2 = st.columns(2)
+    with c1:
+        st.caption("Login Page ? School Photo Preview")
+        if cur_school:
+            st.image(cur_school, use_container_width=True)
+        else:
+            st.info("No school photo URL set yet.")
+    with c2:
+        st.caption("Inside Portal ? Students Photo Preview")
+        if cur_students:
+            st.image(cur_students, use_container_width=True)
+        else:
+            st.info("No students photo URL set yet.")
+
+elif page == "Admission Form":
+    st.subheader("?? Student Admission Form ? SPRL Convent School")
+    if role in ("admin", "principal", "accountant"):
+        with st.form("admission_form_create", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            s_name = c1.text_input("Student Full Name")
+            p_name = c2.text_input("Father / Mother Name")
+            cls_name = c3.text_input("Class for Admission", "Class 1")
+            c4, c5, c6 = st.columns(3)
+            dob_val = c4.text_input("Date of Birth (DD-MM-YYYY)")
+            phone_val = c5.text_input("Parent Mobile Number")
+            fee_val = c6.number_input("Monthly Fee (INR)", min_value=0.0, value=1000.0)
+            addr_val = st.text_area("Address")
+            if st.form_submit_button("Submit Admission Form", type="primary") and s_name.strip() and cls_name.strip():
+                supabase.table("admission_forms").insert({
+                    "student_name": s_name.strip(),
+                    "parent_name": p_name.strip(),
+                    "class_name": cls_name.strip(),
+                    "dob": dob_val.strip(),
+                    "phone": phone_val.strip(),
+                    "address": addr_val.strip(),
+                    "monthly_fee": float(fee_val),
+                    "submitted_by": f"{role}:{user['username']}",
+                    "status": "submitted",
+                }).execute()
+                log_audit(user["username"], role, "ADMISSION_CREATE", f"{s_name.strip()} -> {cls_name.strip()}")
+                st.success(f"Admission saved for {s_name.strip()} ({cls_name.strip()})!")
+                st.rerun()
+    elif role != "teacher":
+        st.warning("Admission form sirf Fees Clerk, Principal, Admin, aur respective Class Teacher ke liye hai.")
+
+    adm_rows = safe_fetch("admission_forms", "created_at", True, 200)
+    if role == "teacher" and assigned_class:
+        adm_rows = [r for r in adm_rows if (r.get("class_name") or "").strip().lower() == assigned_class.strip().lower()]
+        st.info(f"Aap apni class ({assigned_class}) ke naye admissions dekh rahe hain.")
+    st.dataframe(pd.DataFrame(adm_rows) if adm_rows else pd.DataFrame(), use_container_width=True)
+
+elif page == "Test Section":
+    st.subheader("?? Class Test & Quiz Section")
+    if role in ("admin", "principal", "teacher"):
+        with st.form("create_test_form", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            t_cls = c1.text_input("Class", value=assigned_class or "Class 8", disabled=(role == "teacher"))
+            t_sub = c2.text_input("Subject", "Science")
+            t_title = c3.text_input("Test Title", "Unit Test 1")
+            t_q = st.text_area("Question")
+            oa, ob, oc, od = st.columns(4)
+            opt_a = oa.text_input("Option A")
+            opt_b = ob.text_input("Option B")
+            opt_c = oc.text_input("Option C")
+            opt_d = od.text_input("Option D")
+            corr = st.selectbox("Correct Option", ["A", "B", "C", "D"])
+            if st.form_submit_button("Publish Test Question", type="primary") and t_q.strip():
+                supabase.table("class_tests").insert({
+                    "class_name": (assigned_class if role == "teacher" else t_cls).strip(),
+                    "subject": t_sub.strip(),
+                    "title": t_title.strip(),
+                    "question": t_q.strip(),
+                    "option_a": opt_a.strip(),
+                    "option_b": opt_b.strip(),
+                    "option_c": opt_c.strip(),
+                    "option_d": opt_d.strip(),
+                    "correct_option": corr,
+                    "created_by": user["username"],
+                }).execute()
+                log_audit(user["username"], role, "TEST_ADD", f"{t_title} ({t_cls})")
+                st.success("Test question published!")
+                st.rerun()
+
+    tests = safe_fetch("class_tests", "created_at", True, 100)
+    if role in ("teacher", "student") and assigned_class:
+        tests = [t for t in tests if (t.get("class_name") or "").strip().lower() == assigned_class.strip().lower()]
+
+    if role == "student":
+        if not tests:
+            st.info("Aapki class ke liye abhi koi active test nahi hai.")
+        for t in tests:
+            with st.form(f"ans_test_{t['id']}"):
+                st.markdown(f"**[{t.get('subject')}] {t.get('title')}** ? {t.get('question')}")
+                choice = st.radio(
+                    "Select Answer",
+                    [f"A: {t.get('option_a')}", f"B: {t.get('option_b')}", f"C: {t.get('option_c')}", f"D: {t.get('option_d')}"],
+                    key=f"rad_{t['id']}"
+                )
+                if st.form_submit_button("Submit Answer"):
+                    sel_letter = choice.split(":")[0].strip()
+                    is_ok = (sel_letter == t.get("correct_option"))
+                    supabase.table("test_submissions").insert({
+                        "test_id": t["id"],
+                        "class_name": t.get("class_name"),
+                        "student_username": user["username"],
+                        "student_name": user["full_name"],
+                        "selected_option": sel_letter,
+                        "is_correct": is_ok,
+                    }).execute()
+                    if is_ok:
+                        st.success("Correct Answer!")
+                    else:
+                        st.warning(f"Saved! Correct option was {t.get('correct_option')}.")
+    else:
+        st.caption("Published Test Questions")
+        st.dataframe(pd.DataFrame(tests) if tests else pd.DataFrame(), use_container_width=True)
+        subs = safe_fetch("test_submissions", "submitted_at", True, 200)
+        if role == "teacher" and assigned_class:
+            subs = [s for s in subs if (s.get("class_name") or "").strip().lower() == assigned_class.strip().lower()]
+        st.caption("Student Test Submissions")
+        st.dataframe(pd.DataFrame(subs) if subs else pd.DataFrame(), use_container_width=True)
 
 elif page == "CCTV":
     if role not in ("admin", "principal"):
