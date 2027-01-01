@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import hmac
 import math
 import os
@@ -1039,30 +1039,19 @@ elif page == "Receipts & Report Cards":
         fee_opts = [f"{f.get('student_name')} | Rs.{f.get('amount_paid')} | {str(f.get('paid_at',''))[:10]}" for f in fees_all]
         sel_fee_idx = st.selectbox("Select Fee Receipt", range(len(fee_opts)), format_func=lambda i: fee_opts[i])
         f_row = fees_all[sel_fee_idx]
-        receipt_txt = (
-            "========================================
-"
-            "  SPRL CONVENT SCHOOL
-"
-            "  Surendra Prakash Ramratan Lal Convent School
-"
-            "========================================
-"
-            f"Student   : {f_row.get('student_name')}
-"
-            f"Class     : {f_row.get('class_name', 'N/A')}
-"
-            f"Amount    : Rs.{f_row.get('amount_paid')}
-"
-            f"Mode      : {f_row.get('payment_mode', 'Cash/UPI')}
-"
-            f"Date      : {str(f_row.get('paid_at', ''))[:10]}
-"
-            "----------------------------------------
-"
-            "Authorized Signature: __________________
-"
-        )
+        receipt_txt = "\n".join([
+            "========================================",
+            "  SPRL CONVENT SCHOOL",
+            "  Surendra Prakash Ramratan Lal Convent School",
+            "========================================",
+            "Student   : " + str(f_row.get("student_name", "")),
+            "Class     : " + str(f_row.get("class_name", "N/A")),
+            "Amount    : Rs." + str(f_row.get("amount_paid", "")),
+            "Mode      : " + str(f_row.get("payment_mode", "Cash/UPI")),
+            "Date      : " + str(f_row.get("paid_at", ""))[:10],
+            "----------------------------------------",
+            "Authorized Signature: __________________",
+        ])
         st.code(receipt_txt, language="text")
         st.download_button("Download Fee Receipt (.txt)", receipt_txt, file_name="sprl_fee_receipt.txt")
     else:
