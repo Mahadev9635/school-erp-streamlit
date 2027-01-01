@@ -236,6 +236,7 @@ if not st.session_state.user:
                         st.success("Admin account created! Now sign in.")
                         st.rerun()
         else:
+            pass
 
 st.markdown(
     """
