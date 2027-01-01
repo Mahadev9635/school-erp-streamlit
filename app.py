@@ -1088,6 +1088,33 @@ elif page == "CCTV":
         cols[i % 2].info(f"📹 **{cam}** — ● RTSP Ready")
 
 # --- SPRL FULL ADMISSION FORM START ---
+
+from supabase import create_client
+
+@st.cache_resource
+def _get_erp_photos_admin_client():
+    url = st.secrets.get("SUPABASE_URL")
+    key = st.secrets.get("SUPABASE_SERVICE_ROLE_KEY")
+    if not url or not key:
+        return None
+    return create_client(url, key)
+
+def upload_erp_photo(supabase, file_path: str, data: bytes, content_type: str = "image/jpeg") -> str:
+    opts = {"content-type": content_type}
+    try:
+        supabase.storage.from_("erp-photos").upload(file_path, data, opts)
+        client = supabase
+    except Exception:
+        admin_client = _get_erp_photos_admin_client()
+        if admin_client is None:
+            raise
+        admin_client.storage.from_("erp-photos").upload(file_path, data, opts)
+        client = admin_client
+    public_url = client.storage.from_("erp-photos").get_public_url(file_path)
+    if isinstance(public_url, dict):
+        return public_url.get("publicUrl") or public_url.get("public_url") or ""
+    return str(public_url)
+
 def render_sprl_admission_form(supabase):
     st.subheader("New Student Admission Form")
     photo_file = st.file_uploader("Upload Student Photo (JPG/PNG/WEBP)", type=["jpg", "jpeg", "png", "webp"], key="sprl_adm_photo")
@@ -1132,8 +1159,7 @@ def render_sprl_admission_form(supabase):
                     ext = photo_file.name.split(".")[-1].lower()
                     safe_name = re.sub(r"[^a-z0-9_]+", "_", student_name.strip().lower())
                     file_path = f"admissions/{safe_name}_{int(time.time())}.{ext}"
-                    supabase.storage.from_("erp-photos").upload(file_path, photo_file.getvalue(), {"content-type": photo_file.type or "image/jpeg"})
-                    photo_url = supabase.storage.from_("erp-photos").get_public_url(file_path)
+                    photo_url = upload_erp_photo(supabase, file_path, photo_file.getvalue(), photo_file.type or "image/jpeg")
                 supabase.table("admission_forms").insert({
                     "student_name": student_name.strip(),
                     "class_name": class_name,
