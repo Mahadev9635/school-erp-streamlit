@@ -15,32 +15,39 @@ CAMPUS_IMAGE_URL = "https://images.unsplash.com/photo-1562774053-701939374585?au
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-st.set_page_config(page_title="SPRL Convent School ? Surendra Prakash Ramratan Lal Convent School", page_icon="🎓", layout="wide")
+st.set_page_config(page_title="SPRL Convent School - Surendra Prakash Ramratan Lal Convent School", page_icon="🎓", layout="wide")
 
-st.markdown("""
+st.markdown(
+    """
 <style>
 :root { color-scheme: light; }
 .stApp, [data-testid="stAppViewContainer"], .main { background: #F1F5F9 !important; color: #0F172A !important; }
 [data-testid="stHeader"] { background: rgba(241, 245, 249, 0.92) !important; }
 [data-testid="stSidebar"] { background: linear-gradient(180deg, #0B2545 0%, #134074 100%) !important; }
 [data-testid="stSidebar"] * { color: #F8FAFC !important; }
-label, .stMarkdown p, .stTextInput label, .stSelectbox label, .stNumberInput label,
-[data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] * { color: #0F172A !important; font-weight: 600 !important; opacity: 1 !important; }
+label, .stMarkdown p, [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] * { color: #0F172A !important; font-weight: 600 !important; opacity: 1 !important; }
 [data-testid="stForm"] { background: #FFFFFF !important; border: 1px solid #CBD5E1 !important; border-radius: 14px !important; padding: 18px !important; }
 input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div { background-color: #FFFFFF !important; color: #0F172A !important; -webkit-text-fill-color: #0F172A !important; border-color: #94A3B8 !important; }
 [data-baseweb="popover"] *, [role="listbox"] * { background-color: #FFFFFF !important; color: #0F172A !important; }
 .stButton > button[kind="primary"], .stFormSubmitButton > button { background: #0B2545 !important; color: #FFFFFF !important; border: 1px solid #0B2545 !important; font-weight: 700 !important; }
-.stButton > button[kind="primary"]:hover, .stFormSubmitButton > button:hover { background: #134074 !important; }
-[data-testid="stDataFrame"] { background: #FFFFFF !important; border: 1px solid #CBD5E1 !important; border-radius: 12px !important; }
 .erp-topbar { background: linear-gradient(90deg, #0B2545 0%, #1D4E89 100%) !important; color: #FFFFFF !important; padding: 16px 20px !important; border-radius: 14px !important; border-left: 6px solid #D97706 !important; margin-bottom: 16px !important; }
 .erp-topbar * { color: #FFFFFF !important; }
 .role-pill { background: #FEF3C7 !important; color: #92400E !important; border: 1px solid #F59E0B !important; border-radius: 999px !important; padding: 4px 12px !important; font-size: 12px !important; font-weight: 700 !important; }
 .erp-card { background: #FFFFFF !important; color: #0F172A !important; border: 1px solid #CBD5E1 !important; border-radius: 14px !important; padding: 18px !important; }
-.erp-card * { color: #0F172A !important; }
 div[data-testid="stMetric"] { background: #FFFFFF !important; border: 1px solid #CBD5E1 !important; border-top: 4px solid #134074 !important; border-radius: 12px !important; padding: 14px 16px !important; }
-div[data-testid="stMetric"] * { color: #0F172A !important; }
-@media (max-width: 768px) {
-  .erp-topbar h2 { font-size: 1.35rem !important; line-height: 1.2 !important; }
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+
+
+st.markdown("""
+<style>
+label, .stMarkdown p, .stTextInput label, .stSelectbox label, .stNumberInput label,
+[data-baseweb="popover"] *, [role="listbox"] * { background-color: #FFFFFF !important; color: #0F172A !important; }
+.stButton > button[kind="primary"], .stFormSubmitButton > button { background: #0B2545 !important; color: #FFFFFF !important; border: 1px solid #0B2545 !important; font-weight: 700 !important; }
+.stButton > button[kind="primary"]:hover, .stFormSubmitButton > button:hover { background: #134074 !important; }
   .campus-hero, .campus-hero img { min-height: 240px !important; height: 240px !important; }
 }
 </style>
@@ -50,28 +57,20 @@ div[data-testid="stMetric"] * { color: #0F172A !important; }
 
 st.markdown("""
 
-  background: #F1F5F9 !important;
   color: #0F172A !important;
 }
-[data-testid="stHeader"] { background: rgba(241, 245, 249, 0.92) !important; }
-[data-testid="stSidebar"] { background: linear-gradient(180deg, #0B2545 0%, #134074 100%) !important; }
-[data-testid="stSidebar"] * { color: #F8FAFC !important; }
 label, .stMarkdown p, .stTextInput label, .stSelectbox label, .stNumberInput label,
-[data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] * {
   color: #0F172A !important;
   font-weight: 600 !important;
   opacity: 1 !important;
 }
-[data-testid="stForm"] {
   background: #FFFFFF !important;
   border: 1px solid #CBD5E1 !important;
-  border-radius: 14px !important;
   padding: 18px !important;
 }
 input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div {
   background-color: #FFFFFF !important;
   color: #0F172A !important;
-  -webkit-text-fill-color: #0F172A !important;
   border-color: #94A3B8 !important;
 }
 [data-baseweb="popover"] *, [role="listbox"] * {
@@ -87,21 +86,16 @@ input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div {
 .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button:hover {
   background: #134074 !important;
 }
-[data-testid="stDataFrame"] {
   background: #FFFFFF !important;
   border: 1px solid #CBD5E1 !important;
   border-radius: 12px !important;
 }
-.erp-topbar {
   background: linear-gradient(90deg, #0B2545 0%, #1D4E89 100%) !important;
   color: #FFFFFF !important;
   padding: 16px 20px !important;
-  border-radius: 14px !important;
   border-left: 6px solid #D97706 !important;
   margin-bottom: 16px !important;
 }
-.erp-topbar * { color: #FFFFFF !important; }
-.role-pill {
   background: #FEF3C7 !important;
   color: #92400E !important;
   border: 1px solid #F59E0B !important;
@@ -110,23 +104,17 @@ input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div {
   font-size: 12px !important;
   font-weight: 700 !important;
 }
-.erp-card {
   background: #FFFFFF !important;
   color: #0F172A !important;
   border: 1px solid #CBD5E1 !important;
-  border-radius: 14px !important;
   padding: 18px !important;
 }
-.erp-card * { color: #0F172A !important; }
-div[data-testid="stMetric"] {
   background: #FFFFFF !important;
   border: 1px solid #CBD5E1 !important;
   border-top: 4px solid #134074 !important;
   border-radius: 12px !important;
   padding: 14px 16px !important;
 }
-div[data-testid="stMetric"] * { color: #0F172A !important; }
-  .erp-topbar h2 { font-size: 1.35rem !important; line-height: 1.2 !important; }
   .campus-hero, .campus-hero img { min-height: 240px !important; height: 240px !important; }
 }
 
@@ -283,7 +271,7 @@ def has_admin_account() -> bool:
     return any(u.get("role") == "admin" and u.get("is_active", True) for u in users)
 
 settings = get_settings()
-school_title = settings["school_name"] if settings else "SPRL Convent School ? Surendra Prakash Ramratan Lal Convent School"
+school_title = settings["school_name"] if settings else "SPRL Convent School - Surendra Prakash Ramratan Lal Convent School"
 
 if "user" not in st.session_state:
     st.session_state.user = None
