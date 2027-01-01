@@ -236,6 +236,17 @@ if not st.session_state.user:
                         st.success("Admin account created! Now sign in.")
                         st.rerun()
         else:
+
+st.markdown(
+    """
+    <div style="background:linear-gradient(90deg,#0B2545 0%,#1D4E89 100%);color:#FFFFFF;padding:18px 22px;border-radius:14px;border-left:6px solid #D97706;margin-bottom:16px;">
+      <div style="font-size:1.55rem;font-weight:800;line-height:1.2;color:#FFFFFF;">?? SPRL Convent School</div>
+      <div style="font-size:1rem;font-weight:600;color:#FDE68A;margin-top:4px;">Surendra Prakash Ramratan Lal Convent School ? Academic ERP Portal</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
             st.markdown('<div class="erp-card"><h3 style="margin:0 0 6px 0;color:#0B2545;">Portal Sign In</h3><p style="margin:0 0 12px 0;color:#475569;font-size:13px;">Sign in with your assigned credentials</p></div>', unsafe_allow_html=True)
             with st.form("login_form"):
                 username = st.text_input("Username").strip().lower()
