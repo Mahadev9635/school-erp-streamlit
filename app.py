@@ -1086,3 +1086,76 @@ elif page == "CCTV":
     cols = st.columns(2)
     for i, cam in enumerate(["Main Gate CAM-01", "Corridor CAM-02", "Office CAM-03", "Playground CAM-04"]):
         cols[i % 2].info(f"📹 **{cam}** — ● RTSP Ready")
+
+# --- SPRL FULL ADMISSION FORM START ---
+def render_sprl_admission_form(supabase):
+    st.subheader("New Student Admission Form")
+    photo_file = st.file_uploader("Upload Student Photo (JPG/PNG/WEBP)", type=["jpg", "jpeg", "png", "webp"], key="sprl_adm_photo")
+    with st.form("full_admission_form", clear_on_submit=True):
+        st.markdown("#### 1. Student Details")
+        c1, c2, c3 = st.columns(3)
+        student_name = c1.text_input("Student Full Name *")
+        class_name = c2.selectbox("Class *", ["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"])
+        dob = c3.date_input("Date of Birth *")
+        c4, c5, c6 = st.columns(3)
+        gender = c4.selectbox("Gender", ["Male", "Female", "Other"])
+        blood_group = c5.selectbox("Blood Group", ["Unknown", "A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"])
+        category = c6.selectbox("Category", ["General", "OBC", "SC", "ST", "EWS"])
+        above_class_5 = class_name in ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+        c7, c8 = st.columns(2)
+        student_aadhaar = c7.text_input("Student Aadhaar Number (12 digits)", max_chars=12)
+        apaar_label = "APAAR ID (Required above Class 5) *" if above_class_5 else "APAAR ID (Optional for Class 5 and below)"
+        apaar_id = c8.text_input(apaar_label, max_chars=12)
+        st.markdown("#### 2. Parents / Guardian Information")
+        p1, p2, p3 = st.columns(3)
+        father_name = p1.text_input("Father Name *")
+        father_phone = p2.text_input("Father Phone *")
+        father_occupation = p3.text_input("Father Occupation")
+        m1, m2, m3 = st.columns(3)
+        mother_name = m1.text_input("Mother Name *")
+        mother_phone = m2.text_input("Mother Phone")
+        mother_occupation = m3.text_input("Mother Occupation")
+        st.markdown("#### 3. Address and Previous School Details")
+        address = st.text_area("Full Residential Address *")
+        a1, a2, a3 = st.columns(3)
+        emergency_contact = a1.text_input("Emergency Contact Number")
+        previous_school = a2.text_input("Previous School Name")
+        tc_number = a3.text_input("TC Number")
+        if st.form_submit_button("Submit Admission Form", type="primary"):
+            if not student_name.strip() or not father_name.strip() or not father_phone.strip() or not mother_name.strip() or not address.strip():
+                st.error("Please fill all required (*) fields.")
+            elif above_class_5 and not apaar_id.strip():
+                st.error(f"APAAR ID is required for {class_name}.")
+            else:
+                photo_url = None
+                if photo_file is not None:
+                    ext = photo_file.name.split(".")[-1].lower()
+                    safe_name = re.sub(r"[^a-z0-9_]+", "_", student_name.strip().lower())
+                    file_path = f"admissions/{safe_name}_{int(time.time())}.{ext}"
+                    supabase.storage.from_("erp-photos").upload(file_path, photo_file.getvalue(), {"content-type": photo_file.type or "image/jpeg"})
+                    photo_url = supabase.storage.from_("erp-photos").get_public_url(file_path)
+                supabase.table("admission_forms").insert({
+                    "student_name": student_name.strip(),
+                    "class_name": class_name,
+                    "dob": str(dob),
+                    "gender": gender,
+                    "blood_group": blood_group,
+                    "category": category,
+                    "student_aadhaar": student_aadhaar.strip() or None,
+                    "apaar_id": apaar_id.strip() or None,
+                    "father_name": father_name.strip(),
+                    "father_phone": father_phone.strip(),
+                    "parent_phone": father_phone.strip(),
+                    "father_occupation": father_occupation.strip() or None,
+                    "mother_name": mother_name.strip(),
+                    "mother_phone": mother_phone.strip() or None,
+                    "mother_occupation": mother_occupation.strip() or None,
+                    "address": address.strip(),
+                    "emergency_contact": emergency_contact.strip() or father_phone.strip(),
+                    "previous_school": previous_school.strip() or None,
+                    "tc_number": tc_number.strip() or None,
+                    "photo_url": photo_url,
+                }).execute()
+                st.success(f"Admission saved for {student_name} ({class_name})!")
+                st.rerun()
+# --- SPRL FULL ADMISSION FORM END ---
