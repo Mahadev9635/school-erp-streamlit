@@ -192,7 +192,6 @@ if "user" not in st.session_state:
 if not st.session_state.user:
     st.markdown(f"""
     <div class="erp-topbar">
-      <h2 style="margin:0;color:#FFFFFF;">🎓 {school_title} — Unified Academic ERP Portal</h2>
       <div style="font-size:13px;opacity:0.9;">Admin • Principal • Fees Clerk • Faculty • Student</div>
     </div>
     """, unsafe_allow_html=True)
