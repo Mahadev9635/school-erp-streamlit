@@ -170,6 +170,12 @@ def get_user_photo_url(user_row: dict) -> str:
         val = (user_row or {}).get(k)
         if isinstance(val, str) and val.strip():
             return val.strip()
+    uname = ((user_row or {}).get("full_name") or (user_row or {}).get("username") or "").strip().lower()
+    if uname:
+        adm_rows = safe_fetch("admission_forms", "created_at", True, 200)
+        for r in adm_rows:
+            if (r.get("student_name") or "").strip().lower() == uname and (r.get("photo_url") or "").strip():
+                return r["photo_url"].strip()
     return ""
 
 def render_sidebar_profile_photo(user_row: dict):
@@ -295,13 +301,13 @@ with st.sidebar:
     st.divider()
 
     if role == "accountant":
-        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Admission Form", "Fee Due Tracker", "Fee Concessions", "Certificate & Doc Desk", "Notices & Circulars", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Admission Form", "Fee Due Tracker", "Fee Concessions", "Certificate & Doc Desk", "Notices & Circulars", "My Profile Photo", "WhatsApp & Fee Alerts", "Receipts & Report Cards", "Account Security"]
     elif role == "student":
-        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Test Section", "PTM & Alerts", "Certificate & Doc Desk", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Test Section", "PTM & Alerts", "Certificate & Doc Desk", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "My Profile Photo", "WhatsApp & Fee Alerts", "Receipts & Report Cards", "Account Security"]
     elif role == "teacher":
-        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Exams & Admit Cards", "Timetable", "Admission Form", "Homework & Study Material", "Test Section", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Exams & Admit Cards", "Timetable", "Admission Form", "Homework & Study Material", "Test Section", "Notices & Circulars", "Leave Requests", "User Provisioning", "My Profile Photo", "WhatsApp & Fee Alerts", "Receipts & Report Cards", "Account Security"]
     else:
-        nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "AI Campus Bot", "Fee Due Tracker", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "CCTV", "School Location Settings", "Audit Logs", "Account Security"]
+        nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "AI Campus Bot", "Fee Due Tracker", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "CCTV", "School Location Settings", "Audit Logs", "My Profile Photo", "WhatsApp & Fee Alerts", "Receipts & Report Cards", "Account Security"]
 
     page = st.radio("ERP Modules", nav)
     st.divider()
@@ -768,6 +774,7 @@ elif page == "Admission Form":
             dob_val = c4.text_input("Date of Birth (DD-MM-YYYY)")
             phone_val = c5.text_input("Parent Mobile Number")
             fee_val = c6.number_input("Monthly Fee (INR)", min_value=0.0, value=1000.0)
+            adm_photo_url = st.text_input("Student Photo URL (Admission Time)", placeholder="https://.../student.jpg")
             addr_val = st.text_area("Address")
             if st.form_submit_button("Submit Admission Form", type="primary") and s_name.strip() and cls_name.strip():
                 supabase.table("admission_forms").insert({
@@ -777,6 +784,7 @@ elif page == "Admission Form":
                     "dob": dob_val.strip(),
                     "phone": phone_val.strip(),
                     "address": addr_val.strip(),
+                    "photo_url": adm_photo_url.strip(),
                     "monthly_fee": float(fee_val),
                     "submitted_by": f"{role}:{user['username']}",
                     "status": "submitted",
@@ -957,6 +965,108 @@ elif page == "PTM & Alerts":
     else:
         msg = f"SPRL Convent School: {cls_input} ke parents ko PTM ke liye amantrit kiya jata hai."
     st.code(msg, language="text")
+
+
+elif page == "My Profile Photo":
+    st.subheader("My Profile Photo")
+    cur_p = get_user_photo_url(user)
+    if cur_p:
+        st.image(cur_p, caption=user.get("full_name", user["username"]), width=180)
+    with st.form("self_photo_form"):
+        new_p = st.text_input("New Profile Photo URL", value=cur_p, placeholder="https://.../my-photo.jpg")
+        if st.form_submit_button("Update My Photo", type="primary"):
+            supabase.table("erp_users").update({"photo_url": new_p.strip()}).eq("username", user["username"]).execute()
+            st.session_state.user["photo_url"] = new_p.strip()
+            log_audit(user["username"], role, "PHOTO_UPDATE", "User updated profile photo")
+            st.success("Profile photo updated!")
+            st.rerun()
+
+elif page == "WhatsApp & Fee Alerts":
+    st.subheader("WhatsApp & Fee Alerts")
+    import urllib.parse
+    adm_all = safe_fetch("admission_forms", "created_at", True, 300)
+    phone_map = {
+        (a.get("student_name") or "").strip().lower(): (a.get("phone") or "").strip()
+        for a in adm_all if (a.get("phone") or "").strip()
+    }
+    paid_names = {(f.get("student_name") or "").strip().lower() for f in fees_all}
+
+    tab1, tab2, tab3 = st.tabs(["Pending Fee Alerts", "Custom WhatsApp Alert", "Parent Directory"])
+    with tab1:
+        pending_list = [s for s in students_all if (s.get("full_name") or "").strip().lower() not in paid_names]
+        if not pending_list:
+            st.success("Sabhi visible students ki fee PAID hai.")
+        for s in pending_list[:50]:
+            sn = s.get("full_name") or "Student"
+            cn = s.get("class_name") or ""
+            fee_amt = s.get("monthly_fee") or 0
+            ph = (s.get("parent_phone") or phone_map.get(sn.lower(), "")).replace(" ", "").replace("+", "")
+            wa_text = f"SPRL Convent School: Dear Parent, {sn} ({cn}) ki monthly fee Rs.{fee_amt} pending hai. Kripya fees desk par jama karein."
+            c1, c2 = st.columns([3, 1])
+            c1.write(f"**{sn}** ({cn}) - Due: Rs.{fee_amt} | Phone: {ph or 'Not set'}")
+            if ph:
+                wa_num = ph if ph.startswith("91") else f"91{ph}"
+                wa_url = f"https://wa.me/{wa_num}?text={urllib.parse.quote(wa_text)}"
+                c2.link_button("Send WhatsApp", wa_url, use_container_width=True)
+            else:
+                c2.caption("No phone")
+
+    with tab2:
+        alert_kind = st.selectbox("Alert Type", ["Fee Due Reminder", "Absent Alert", "PTM Invitation", "Exam Schedule"])
+        c_stu = st.text_input("Student Name", "Student")
+        c_cls = st.text_input("Class", assigned_class or "Class 8")
+        c_ph = st.text_input("Parent Mobile (10 digits)", placeholder="9876543210")
+        msgs = {
+            "Fee Due Reminder": f"SPRL Convent School: {c_stu} ({c_cls}) ki school fee pending hai. Kripya samay par jama karein.",
+            "Absent Alert": f"SPRL Convent School: {c_stu} ({c_cls}) aaj school mein absent hai. Kripya reason batayein.",
+            "PTM Invitation": f"SPRL Convent School: {c_cls} ke parents ko monthly PTM ke liye amantrit kiya jata hai.",
+            "Exam Schedule": f"SPRL Convent School: {c_cls} ki exam date-sheet ERP portal par publish ho gayi hai.",
+        }
+        msg_body = st.text_area("Message", value=msgs[alert_kind])
+        clean_ph = c_ph.strip().replace(" ", "").replace("+", "")
+        if clean_ph:
+            wa_num = clean_ph if clean_ph.startswith("91") else f"91{clean_ph}"
+            st.link_button("Open in WhatsApp", f"https://wa.me/{wa_num}?text={urllib.parse.quote(msg_body)}", type="primary")
+        else:
+            st.code(msg_body, language="text")
+
+    with tab3:
+        st.dataframe(pd.DataFrame(adm_all)[["student_name", "parent_name", "class_name", "phone"]] if adm_all else pd.DataFrame(), use_container_width=True)
+
+elif page == "Receipts & Report Cards":
+    st.subheader("Printable Fee Receipts & Report Cards")
+    if fees_all:
+        fee_opts = [f"{f.get('student_name')} | Rs.{f.get('amount_paid')} | {str(f.get('paid_at',''))[:10]}" for f in fees_all]
+        sel_fee_idx = st.selectbox("Select Fee Receipt", range(len(fee_opts)), format_func=lambda i: fee_opts[i])
+        f_row = fees_all[sel_fee_idx]
+        receipt_txt = (
+            "========================================
+"
+            "  SPRL CONVENT SCHOOL
+"
+            "  Surendra Prakash Ramratan Lal Convent School
+"
+            "========================================
+"
+            f"Student   : {f_row.get('student_name')}
+"
+            f"Class     : {f_row.get('class_name', 'N/A')}
+"
+            f"Amount    : Rs.{f_row.get('amount_paid')}
+"
+            f"Mode      : {f_row.get('payment_mode', 'Cash/UPI')}
+"
+            f"Date      : {str(f_row.get('paid_at', ''))[:10]}
+"
+            "----------------------------------------
+"
+            "Authorized Signature: __________________
+"
+        )
+        st.code(receipt_txt, language="text")
+        st.download_button("Download Fee Receipt (.txt)", receipt_txt, file_name="sprl_fee_receipt.txt")
+    else:
+        st.info("No fee payments recorded yet.")
 
 elif page == "CCTV":
     if role not in ("admin", "principal"):
