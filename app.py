@@ -164,6 +164,32 @@ def can_manage_media(role: str, username: str) -> bool:
     allowed = [e.strip().lower() for e in editors.split(",") if e.strip()]
     return username.strip().lower() in allowed
 
+
+def get_user_photo_url(user_row: dict) -> str:
+    for k in ("photo_url", "avatar_url", "profile_photo", "image_url"):
+        val = (user_row or {}).get(k)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return ""
+
+def render_sidebar_profile_photo(user_row: dict):
+    photo_url = get_user_photo_url(user_row)
+    full_name = (user_row or {}).get("full_name") or (user_row or {}).get("username") or "User"
+    role = ((user_row or {}).get("role") or "user").upper()
+    with st.sidebar:
+        render_sidebar_profile_photo(user)
+        if photo_url:
+            st.image(photo_url, caption=f"{full_name} ({role})", use_container_width=True)
+        else:
+            initials = "".join(part[0].upper() for part in full_name.split()[:2]) or "U"
+            st.markdown(
+                f'<div style="width:88px;height:88px;border-radius:50%;background:#D97706;color:#0B2545;'
+                f'display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px;'
+                f'margin:6px auto 8px auto;border:3px solid #FEF3C7;">{initials}</div>'
+                f'<div style="text-align:center;font-weight:700;">{full_name} ({role})</div>',
+                unsafe_allow_html=True,
+            )
+
 def safe_fetch(table_name, order_col=None, desc=True, limit=None):
     try:
         q = supabase.table(table_name).select("*")
