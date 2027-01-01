@@ -19,8 +19,6 @@ st.set_page_config(page_title="SPRL Convent School ? Surendra Prakash Ramratan L
 
 st.markdown("""
 
-:root { color-scheme: light; }
-.stApp, [data-testid="stAppViewContainer"], .main {
   background: #F1F5F9 !important;
   color: #0F172A !important;
 }
@@ -97,7 +95,6 @@ div[data-testid="stMetric"] {
   padding: 14px 16px !important;
 }
 div[data-testid="stMetric"] * { color: #0F172A !important; }
-@media (max-width: 768px) {
   .erp-topbar h2 { font-size: 1.35rem !important; line-height: 1.2 !important; }
   .campus-hero, .campus-hero img { min-height: 240px !important; height: 240px !important; }
 }
