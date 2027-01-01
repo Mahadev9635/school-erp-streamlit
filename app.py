@@ -533,6 +533,29 @@ elif page == "User Provisioning":
     if users:
         st.dataframe(pd.DataFrame(users)[["username", "full_name", "role", "assigned_class", "created_by", "is_active"]], use_container_width=True)
 
+    # --- SPRL Remove User inside User Provisioning ---
+    st.divider()
+    st.subheader("Remove / Deactivate Account")
+    _rows = [r for r in (safe_fetch("erp_users", "created_at", True) or []) if str(r.get("role", "")).lower() in ("teacher", "student", "accountant")]
+    if role == "teacher":
+        _rows = [r for r in _rows if r.get("role") == "student" and r.get("assigned_class") == assigned_class]
+    elif role == "principal":
+        _rows = [r for r in _rows if r.get("role") in ("teacher", "student", "accountant")]
+    if _rows:
+        _opts = {f"{r.get('full_name') or r.get('username')} (@{r.get('username')}) - {r.get('role')} [{r.get('assigned_class') or 'N/A'} | active={r.get('is_active')}]": r.get("username") for r in _rows}
+        _lbl = st.selectbox("Select Account", list(_opts.keys()), key="sprl_del_sel")
+        _u = _opts[_lbl]
+        _ok = st.checkbox(f"Confirm @{_u}", key="sprl_del_ok")
+        _c1, _c2 = st.columns(2)
+        if _c1.button("Deactivate", disabled=not _ok, key="sprl_deact"):
+            supabase.table("erp_users").update({"is_active": False}).eq("username", _u).execute()
+            st.success(f"@{_u} deactivated."); st.rerun()
+        if _c2.button("Delete", type="primary", disabled=not _ok, key="sprl_del"):
+            supabase.table("erp_users").delete().eq("username", _u).execute()
+            st.success(f"@{_u} deleted."); st.rerun()
+    else:
+        st.info("No removable accounts.")
+
 elif page == "Students & Fees":
     rows = [s for s in students_all if s.get("class_name") == assigned_class] if role == "teacher" and assigned_class else students_all
     if role == "teacher" and assigned_class:
@@ -1063,62 +1086,3 @@ elif page == "CCTV":
     cols = st.columns(2)
     for i, cam in enumerate(["Main Gate CAM-01", "Corridor CAM-02", "Office CAM-03", "Playground CAM-04"]):
         cols[i % 2].info(f"📹 **{cam}** — ● RTSP Ready")
-
-# --- SPRL Remove Teacher / Student ---
-_role = str(globals().get('user_role') or st.session_state.get('role') or st.session_state.get('user_role') or '').strip().lower()
-if _role in ('admin', 'principal'):
-    st.divider()
-    st.subheader('Remove Teacher / Student')
-    _rem_type = st.radio('Select Type', ['Student', 'Teacher'], horizontal=True, key='sprl_rem_type')
-    if _rem_type == 'Student':
-        _rows = supabase.table('students').select('*').execute().data or []
-        if _rows:
-            _opts = {f"{r.get('student_name') or r.get('name') or r.get('id')} ({r.get('class_name', 'N/A')})": r.get('id') for r in _rows}
-            _sel = st.selectbox('Select Student to Remove', list(_opts.keys()), key='sprl_rem_stu_sel')
-            _ok = st.checkbox(f'I confirm removing {_sel}', key='sprl_rem_stu_ok')
-            if st.button('Remove Student', type='primary', disabled=not _ok, key='sprl_rem_stu_btn'):
-                supabase.table('students').delete().eq('id', _opts[_sel]).execute()
-                st.success(f'{_sel} removed successfully.')
-                st.rerun()
-        else:
-            st.info('No students found.')
-    else:
-        _rows = supabase.table('erp_users').select('*').eq('role', 'teacher').execute().data or []
-        if _rows:
-            _opts = {f"{r.get('full_name') or r.get('email') or r.get('id')} ({r.get('email', '')})": r.get('id') for r in _rows}
-            _sel = st.selectbox('Select Teacher to Remove', list(_opts.keys()), key='sprl_rem_tch_sel')
-            _ok = st.checkbox(f'I confirm removing {_sel}', key='sprl_rem_tch_ok')
-            if st.button('Remove Teacher', type='primary', disabled=not _ok, key='sprl_rem_tch_btn'):
-                supabase.table('erp_users').delete().eq('id', _opts[_sel]).execute()
-                st.success(f'{_sel} removed successfully.')
-                st.rerun()
-        else:
-            st.info('No teachers found.')
-# --- SPRL Remove User (by username) ---
-_cur_role = str(st.session_state.get("role") or st.session_state.get("user_role") or globals().get("user_role") or "").strip().lower()
-if _cur_role in ("admin", "principal"):
-    st.divider()
-    st.subheader("Remove / Deactivate Teacher or Student")
-    _u_rows = supabase.table("erp_users").select("username, full_name, role, assigned_class, is_active").execute().data or []
-    _u_rows = [r for r in _u_rows if str(r.get("role", "")).lower() in ("teacher", "student", "accountant")]
-    if _u_rows:
-        _u_opts = {
-            f"{r.get('full_name') or r.get('username')} (@{r.get('username')}) - {r.get('role')} [{r.get('assigned_class') or 'N/A'}]": r.get("username")
-            for r in _u_rows
-        }
-        _sel_label = st.selectbox("Select Account", list(_u_opts.keys()), key="sprl_del_user_sel")
-        _sel_uname = _u_opts[_sel_label]
-        _confirm_del = st.checkbox(f"I confirm removing @{_sel_uname}", key="sprl_del_user_ok")
-        _c1, _c2 = st.columns(2)
-        with _c1:
-            if st.button("Deactivate (Safe)", disabled=not _confirm_del, key="sprl_deact_btn"):
-                supabase.table("erp_users").update({"is_active": False}).eq("username", _sel_uname).execute()
-                st.success(f"@{_sel_uname} deactivated.")
-                st.rerun()
-        with _c2:
-            if st.button("Delete Permanently", type="primary", disabled=not _confirm_del, key="sprl_del_btn"):
-                supabase.table("erp_users").delete().eq("username", _sel_uname).execute()
-                st.success(f"@{_sel_uname} deleted permanently.")
-                st.rerun()
-    else:
-        st.info("No removable accounts found.")
