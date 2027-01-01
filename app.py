@@ -15,42 +15,93 @@ CAMPUS_IMAGE_URL = "https://images.unsplash.com/photo-1562774053-701939374585?au
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-st.set_page_config(page_title="VidyaOS Campus ERP", page_icon="🎓", layout="wide")
+st.set_page_config(page_title="SPRL Convent School ? Surendra Prakash Ramratan Lal Convent School", page_icon="🎓", layout="wide")
 
 st.markdown("""
-<style>
-.stApp { background: #F1F5F9; color: #0F172A; }
-[data-testid="stSidebar"] { background: linear-gradient(180deg, #0B2545 0%, #134074 100%); }
+
+:root { color-scheme: light; }
+.stApp, [data-testid="stAppViewContainer"], .main {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+[data-testid="stHeader"] { background: rgba(241, 245, 249, 0.92) !important; }
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #0B2545 0%, #134074 100%) !important; }
 [data-testid="stSidebar"] * { color: #F8FAFC !important; }
+label, .stMarkdown p, .stTextInput label, .stSelectbox label, .stNumberInput label,
+[data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] * {
+  color: #0F172A !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+}
+[data-testid="stForm"] {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 14px !important;
+  padding: 18px !important;
+}
+input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  -webkit-text-fill-color: #0F172A !important;
+  border-color: #94A3B8 !important;
+}
+[data-baseweb="popover"] *, [role="listbox"] * {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+.stButton > button[kind="primary"], .stFormSubmitButton > button {
+  background: #0B2545 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #0B2545 !important;
+  font-weight: 700 !important;
+}
+.stButton > button[kind="primary"]:hover, .stFormSubmitButton > button:hover {
+  background: #134074 !important;
+}
+[data-testid="stDataFrame"] {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 12px !important;
+}
 .erp-topbar {
-  background: linear-gradient(90deg, #0B2545 0%, #1D4E89 100%);
-  color: #FFFFFF; padding: 18px 24px; border-radius: 14px;
-  border-left: 6px solid #D97706; margin-bottom: 18px;
-  box-shadow: 0 8px 22px rgba(11, 37, 69, 0.16);
+  background: linear-gradient(90deg, #0B2545 0%, #1D4E89 100%) !important;
+  color: #FFFFFF !important;
+  padding: 16px 20px !important;
+  border-radius: 14px !important;
+  border-left: 6px solid #D97706 !important;
+  margin-bottom: 16px !important;
+}
+.erp-topbar * { color: #FFFFFF !important; }
+.role-pill {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+  border: 1px solid #F59E0B !important;
+  border-radius: 999px !important;
+  padding: 4px 12px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
 }
 .erp-card {
-  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;
-  padding: 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 14px !important;
+  padding: 18px !important;
 }
-.campus-hero {
-  position: relative; border-radius: 16px; overflow: hidden; min-height: 410px;
-  border: 2px solid #0B2545; box-shadow: 0 12px 30px rgba(11, 37, 69, 0.22);
-}
-.campus-hero img { width: 100%; height: 410px; object-fit: cover; display: block; }
-.campus-overlay {
-  position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(11,37,69,0.22) 0%, rgba(11,37,69,0.9) 100%);
-  color: #FFFFFF; display: flex; flex-direction: column; justify-content: flex-end; padding: 28px;
-}
-.role-pill {
-  background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B;
-  border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700;
-}
+.erp-card * { color: #0F172A !important; }
 div[data-testid="stMetric"] {
-  background: #FFFFFF; border: 1px solid #E2E8F0; border-top: 4px solid #134074;
-  border-radius: 12px; padding: 14px 16px;
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  border-top: 4px solid #134074 !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
 }
-</style>
+div[data-testid="stMetric"] * { color: #0F172A !important; }
+@media (max-width: 768px) {
+  .erp-topbar h2 { font-size: 1.35rem !important; line-height: 1.2 !important; }
+  .campus-hero, .campus-hero img { min-height: 240px !important; height: 240px !important; }
+}
+
 """, unsafe_allow_html=True)
 
 
@@ -84,6 +135,106 @@ def haversine_m(lat1, lon1, lat2, lon2):
     a = math.sin(math.radians(lat2 - lat1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
+
+def log_audit(actor_username: str, actor_role: str, action: str, details: str):
+    try:
+        supabase.table("audit_logs").insert({
+            "actor_username": actor_username,
+            "actor_role": actor_role,
+            "action": action,
+            "details": details,
+        }).execute()
+    except Exception:
+        pass
+
+
+def sprl_local_ai_bot(query: str, role: str, username: str, full_name: str, assigned_class: str | None) -> str:
+    q = (query or "").strip().lower()
+    if not q:
+        return "Koi sawal likhein ? jaise: fee defaulters, timetable, homework, exam dates, attendance, ya notices."
+
+    students = safe_fetch("students", "created_at", True)
+    fees = safe_fetch("fee_payments", "paid_at", True)
+    att = safe_fetch("student_attendance", "created_at", True)
+    marks = safe_fetch("exam_marks", "created_at", True)
+    notices = safe_fetch("school_notices", "created_at", True, 10)
+    tt = safe_fetch("school_timetable", "created_at", True, 30)
+    hw = safe_fetch("homework_materials", "created_at", True, 20)
+    exams = safe_fetch("exam_schedule", "exam_date", False, 20)
+
+    if role in ("teacher", "student") and assigned_class:
+        students = [s for s in students if s.get("class_name") == assigned_class]
+        att = [a for a in att if a.get("class_name") == assigned_class]
+        marks = [m for m in marks if m.get("class_name") == assigned_class]
+        tt = [t for t in tt if t.get("class_name") == assigned_class]
+        hw = [h for h in hw if h.get("class_name") == assigned_class]
+        exams = [e for e in exams if e.get("class_name") == assigned_class]
+    if role == "student":
+        fees = [f for f in fees if f.get("student_name", "").strip().lower() == full_name.strip().lower()]
+        att = [a for a in att if a.get("student_name", "").strip().lower() == full_name.strip().lower()]
+        marks = [m for m in marks if m.get("student_name", "").strip().lower() == full_name.strip().lower()]
+
+    if any(k in q for k in ["defaulter", "due", "pending", "baki", "fee status"]):
+        if role not in ("admin", "principal", "accountant", "student"):
+            return "Fee defaulter list sirf Admin, Principal, ya Fees Clerk ke scope mein hai."
+        paid = {f.get("student_name", "").strip().lower() for f in fees}
+        pending = [f"{s.get('full_name')} ({s.get('class_name')} - ?{s.get('monthly_fee', 0)})" for s in students if s.get("full_name", "").strip().lower() not in paid]
+        if not pending:
+            return "Sabhi visible students ki fee record mein PAID dikh rahi hai."
+        return "Pending / Due Fees:\n- " + "\n- ".join(pending[:15])
+
+    if any(k in q for k in ["fee", "fees", "collection", "receipt", "paisa"]):
+        if role == "student":
+            total_p = sum(float(f.get("amount_paid") or 0) for f in fees)
+            return f"Aapke record mein total paid fee ?{total_p:,.0f} ({len(fees)} receipts) hai."
+        if role not in ("admin", "principal", "accountant"):
+            return "Fee collection totals sirf Admin, Principal, aur Fees Clerk dekh sakte hain."
+        total_p = sum(float(f.get("amount_paid") or 0) for f in fees)
+        return f"Total collected fees: ?{total_p:,.0f} across {len(fees)} receipts."
+
+    if any(k in q for k in ["timetable", "routine", "period", "schedule"]):
+        if not tt:
+            return "Is scope ke liye koi timetable entry nahi mili."
+        lines = [f"{t.get('day_name')} P{t.get('period_no')}: {t.get('subject')} ({t.get('class_name')} - {t.get('teacher_name')})" for t in tt[:10]]
+        return "Timetable:\n- " + "\n- ".join(lines)
+
+    if any(k in q for k in ["homework", "assignment", "notes", "material"]):
+        if not hw:
+            return "Koi homework ya study material abhi publish nahi hua hai."
+        lines = [f"{h.get('class_name')} [{h.get('subject')}]: {h.get('title')} (Due: {h.get('due_date', 'N/A')})" for h in hw[:10]]
+        return "Homework & Material:\n- " + "\n- ".join(lines)
+
+    if any(k in q for k in ["exam", "date sheet", "datesheet", "test"]):
+        if not exams:
+            return "Koi exam schedule abhi add nahi hua hai."
+        lines = [f"{e.get('exam_date')} ? {e.get('class_name')} {e.get('subject')} ({e.get('exam_name')})" for e in exams[:10]]
+        return "Exam Dates:\n- " + "\n- ".join(lines)
+
+    if any(k in q for k in ["attendance", "present", "absent", "hajiri"]):
+        p_cnt = sum(1 for a in att if a.get("status") == "present")
+        a_cnt = sum(1 for a in att if a.get("status") == "absent")
+        return f"Attendance summary ({len(att)} logs): Present = {p_cnt}, Absent = {a_cnt}."
+
+    if any(k in q for k in ["mark", "result", "score", "grade"]):
+        if not marks:
+            return "Koi exam marks record nahi mila."
+        avg = sum(float(m.get("marks_obtained") or 0) for m in marks) / len(marks)
+        return f"Marks summary ({len(marks)} entries): Average score = {avg:.1f}/100."
+
+    if any(k in q for k in ["notice", "circular", "announcement"]):
+        if not notices:
+            return "Koi active notice nahi hai."
+        lines = [f"{n.get('title')}: {n.get('message')}" for n in notices[:5]]
+        return "Latest Notices:\n- " + "\n- ".join(lines)
+
+    if any(k in q for k in ["student", "strength", "count", "bachche"]):
+        return f"Aapke scope mein total {len(students)} students registered hain."
+
+    return (
+        f"SPRL Local Bot ({role.upper()}): Main kisi external AI model ke bina aapke ERP DB se jawab deta hoon. "
+        "Yeh pooch sakte hain: 'fee defaulters', 'timetable', 'homework', 'exam dates', 'attendance', 'marks', ya 'notices'."
+    )
+
 def safe_fetch(table_name, order_col=None, desc=True, limit=None):
     try:
         q = supabase.table(table_name).select("*")
@@ -104,7 +255,7 @@ def has_admin_account() -> bool:
     return any(u.get("role") == "admin" and u.get("is_active", True) for u in users)
 
 settings = get_settings()
-school_title = settings["school_name"] if settings else "VidyaOS Campus ERP"
+school_title = settings["school_name"] if settings else "SPRL Convent School ? Surendra Prakash Ramratan Lal Convent School"
 
 if "user" not in st.session_state:
     st.session_state.user = None
@@ -182,13 +333,13 @@ with st.sidebar:
     st.divider()
 
     if role == "accountant":
-        nav = ["Overview", "Fees & Receipts", "Notices & Circulars", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Fees & Receipts", "Fee Due Tracker", "Notices & Circulars", "Account Security"]
     elif role == "student":
-        nav = ["Overview", "Student Attendance", "Exam Marks", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Fees & Receipts", "Notices & Circulars", "Leave Requests", "Account Security"]
     elif role == "teacher":
-        nav = ["Overview", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
+        nav = ["Overview", "AI Campus Bot", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "Notices & Circulars", "Leave Requests", "User Provisioning", "Account Security"]
     else:
-        nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "CCTV", "School Location Settings", "Account Security"]
+        nav = ["Overview", "Fees & Receipts", "Student Attendance", "Live Camera Attendance", "Students & Fees", "Exam Marks", "Payroll & Expenses", "Notices & Circulars", "Leave Requests", "User Provisioning", "AI Campus Bot", "Fee Due Tracker", "Exams & Admit Cards", "Timetable", "Homework & Study Material", "CCTV", "School Location Settings", "Audit Logs", "Account Security"]
 
     page = st.radio("ERP Modules", nav)
     st.divider()
@@ -467,6 +618,134 @@ elif page == "School Location Settings":
         if st.form_submit_button("Save School Location", type="primary") and s_name.strip():
             supabase.table("school_settings").upsert({"id": 1, "school_name": s_name.strip(), "latitude": lat, "longitude": lng, "radius_meters": int(rad)}).execute()
             st.success("Saved!"); st.rerun()
+
+
+elif page == "AI Campus Bot":
+    st.subheader("?? SPRL Campus Bot (Standalone ? No External AI Model)")
+    st.caption("100% self-contained rule + DB assistant. Kisi Gemini/OpenAI/third-party model par depend nahi karta.")
+    if "bot_history" not in st.session_state:
+        st.session_state.bot_history = []
+
+    q_cols = st.columns(4)
+    presets = ["Fee defaulters", "Timetable", "Homework", "Exam dates"]
+    picked = None
+    for i, label in enumerate(presets):
+        if q_cols[i].button(label, use_container_width=True):
+            picked = label
+
+    prompt_val = st.text_input("Apna sawal likhein", value=picked or "", placeholder="e.g. fee defaulters, timetable, attendance, notices")
+    if st.button("Ask Bot", type="primary") and prompt_val.strip():
+        reply = sprl_local_ai_bot(prompt_val, role, user["username"], user["full_name"], assigned_class)
+        st.session_state.bot_history.append((prompt_val.strip(), reply))
+        log_audit(user["username"], role, "AI_BOT_QUERY", prompt_val.strip()[:120])
+
+    for q_txt, a_txt in reversed(st.session_state.bot_history[-15:]):
+        st.markdown(f'<div class="erp-card"><b>You:</b> {q_txt}<br><br><b>SPRL Bot:</b><pre style="white-space:pre-wrap;margin:6px 0 0 0;font-family:inherit;">{a_txt}</pre></div><br>', unsafe_allow_html=True)
+
+elif page == "Timetable":
+    st.subheader("??? Weekly Class Timetable ? Surendra Prakash Ramratan Lal Convent School")
+    if role in ("admin", "principal", "teacher"):
+        with st.form("add_tt", clear_on_submit=True):
+            c1, c2, c3, c4, c5 = st.columns(5)
+            cls_n = c1.text_input("Class", value=assigned_class or "Class 8", disabled=(role == "teacher"))
+            day_n = c2.selectbox("Day", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"])
+            per_n = c3.number_input("Period", min_value=1, max_value=10, value=1)
+            sub_n = c4.text_input("Subject")
+            tch_n = c5.text_input("Teacher", value=user["full_name"])
+            if st.form_submit_button("Save Period", type="primary") and sub_n.strip():
+                supabase.table("school_timetable").insert({
+                    "class_name": (assigned_class if role == "teacher" else cls_n).strip(),
+                    "day_name": day_n, "period_no": int(per_n),
+                    "subject": sub_n.strip(), "teacher_name": tch_n.strip(),
+                    "created_by": user["username"],
+                }).execute()
+                log_audit(user["username"], role, "TIMETABLE_ADD", f"{cls_n} {day_n} P{per_n} {sub_n}")
+                st.rerun()
+    rows = safe_fetch("school_timetable", "created_at", True)
+    if role in ("teacher", "student") and assigned_class:
+        rows = [r for r in rows if r.get("class_name") == assigned_class]
+    st.dataframe(pd.DataFrame(rows) if rows else pd.DataFrame(), use_container_width=True)
+
+elif page == "Homework & Study Material":
+    st.subheader("?? Homework & Study Material")
+    if role in ("admin", "principal", "teacher"):
+        with st.form("add_hw", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            cls_n = c1.text_input("Class", value=assigned_class or "Class 8", disabled=(role == "teacher"))
+            sub_n = c2.text_input("Subject")
+            due_d = c3.text_input("Due Date", datetime.now().strftime("%d-%m-%Y"))
+            title_n = st.text_input("Homework / Topic Title")
+            url_n = st.text_input("Drive / PDF / Notes Link")
+            if st.form_submit_button("Publish Material", type="primary") and title_n.strip():
+                supabase.table("homework_materials").insert({
+                    "class_name": (assigned_class if role == "teacher" else cls_n).strip(),
+                    "subject": sub_n.strip() or "General", "title": title_n.strip(),
+                    "resource_url": url_n.strip() or "In-Class Notes", "due_date": due_d.strip(),
+                    "posted_by": user["username"],
+                }).execute()
+                log_audit(user["username"], role, "HOMEWORK_ADD", title_n)
+                st.rerun()
+    rows = safe_fetch("homework_materials", "created_at", True)
+    if role in ("teacher", "student") and assigned_class:
+        rows = [r for r in rows if r.get("class_name") == assigned_class]
+    st.dataframe(pd.DataFrame(rows) if rows else pd.DataFrame(), use_container_width=True)
+
+elif page == "Exams & Admit Cards":
+    st.subheader("?? Exam Date-Sheet, Report Card & Admit Card")
+    if role in ("admin", "principal"):
+        with st.form("add_ex_sch", clear_on_submit=True):
+            c1, c2, c3, c4 = st.columns(4)
+            cls_n = c1.text_input("Class", "Class 8")
+            ex_n = c2.text_input("Exam", "Annual Exam")
+            sub_n = c3.text_input("Subject", "Science")
+            ex_d = c4.date_input("Date")
+            if st.form_submit_button("Add Exam Slot", type="primary") and sub_n.strip():
+                supabase.table("exam_schedule").insert({
+                    "class_name": cls_n.strip(), "exam_name": ex_n.strip(),
+                    "subject": sub_n.strip(), "exam_date": str(ex_d),
+                    "timing": "09:00 AM - 12:00 PM", "created_by": user["username"],
+                }).execute()
+                st.rerun()
+    sched = safe_fetch("exam_schedule", "exam_date", False)
+    if role in ("teacher", "student") and assigned_class:
+        sched = [s for s in sched if s.get("class_name") == assigned_class]
+    st.dataframe(pd.DataFrame(sched) if sched else pd.DataFrame(), use_container_width=True)
+    if students_all:
+        names = [s["full_name"] for s in students_all]
+        sel_n = st.selectbox("Generate Admit Card / TC Draft", names)
+        doc_type = st.radio("Document Type", ["Admit Card", "Transfer Certificate (TC) Draft"], horizontal=True)
+        doc_txt = (
+            f"SURENDRA PRAKASH RAMRATAN LAL CONVENT SCHOOL (SPRL Convent School)\n"
+            f"Document: {doc_type}\nCandidate: {sel_n}\nIssued By: {user['full_name']} ({role.upper()})\nDate: {datetime.now():%d-%m-%Y}\n"
+        )
+        st.download_button(f"Download {doc_type} (.txt)", doc_txt, file_name=f"{sel_n.replace(' ', '_')}_doc.txt")
+
+elif page == "Fee Due Tracker":
+    st.subheader("?? Fee Due / Defaulter Tracker")
+    paid_names = {f.get("student_name", "").strip().lower() for f in fees_all}
+    due_rows = []
+    for s in students_all:
+        is_paid = s.get("full_name", "").strip().lower() in paid_names
+        due_rows.append({
+            "student_name": s.get("full_name"),
+            "class_name": s.get("class_name"),
+            "roll_no": s.get("roll_no"),
+            "monthly_fee": s.get("monthly_fee"),
+            "status": "PAID" if is_paid else "PENDING / DUE",
+        })
+    if due_rows:
+        df_due = pd.DataFrame(due_rows)
+        st.dataframe(df_due, use_container_width=True)
+        st.download_button("Export Fee Due Report (CSV)", df_due.to_csv(index=False), "sprl_fee_due.csv", "text/csv")
+    else:
+        st.info("No students found.")
+
+elif page == "Audit Logs":
+    if role != "admin":
+        st.error("Admin only."); st.stop()
+    st.subheader("??? Admin Audit Trail")
+    logs = safe_fetch("audit_logs", "created_at", True, 200)
+    st.dataframe(pd.DataFrame(logs) if logs else pd.DataFrame(), use_container_width=True)
 
 elif page == "CCTV":
     if role not in ("admin", "principal"):
