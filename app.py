@@ -1063,3 +1063,34 @@ elif page == "CCTV":
     cols = st.columns(2)
     for i, cam in enumerate(["Main Gate CAM-01", "Corridor CAM-02", "Office CAM-03", "Playground CAM-04"]):
         cols[i % 2].info(f"📹 **{cam}** — ● RTSP Ready")
+
+# --- SPRL Remove Teacher / Student ---
+_role = str(globals().get('user_role') or st.session_state.get('role') or st.session_state.get('user_role') or '').strip().lower()
+if _role in ('admin', 'principal'):
+    st.divider()
+    st.subheader('Remove Teacher / Student')
+    _rem_type = st.radio('Select Type', ['Student', 'Teacher'], horizontal=True, key='sprl_rem_type')
+    if _rem_type == 'Student':
+        _rows = supabase.table('students').select('*').execute().data or []
+        if _rows:
+            _opts = {f"{r.get('student_name') or r.get('name') or r.get('id')} ({r.get('class_name', 'N/A')})": r.get('id') for r in _rows}
+            _sel = st.selectbox('Select Student to Remove', list(_opts.keys()), key='sprl_rem_stu_sel')
+            _ok = st.checkbox(f'I confirm removing {_sel}', key='sprl_rem_stu_ok')
+            if st.button('Remove Student', type='primary', disabled=not _ok, key='sprl_rem_stu_btn'):
+                supabase.table('students').delete().eq('id', _opts[_sel]).execute()
+                st.success(f'{_sel} removed successfully.')
+                st.rerun()
+        else:
+            st.info('No students found.')
+    else:
+        _rows = supabase.table('erp_users').select('*').eq('role', 'teacher').execute().data or []
+        if _rows:
+            _opts = {f"{r.get('full_name') or r.get('email') or r.get('id')} ({r.get('email', '')})": r.get('id') for r in _rows}
+            _sel = st.selectbox('Select Teacher to Remove', list(_opts.keys()), key='sprl_rem_tch_sel')
+            _ok = st.checkbox(f'I confirm removing {_sel}', key='sprl_rem_tch_ok')
+            if st.button('Remove Teacher', type='primary', disabled=not _ok, key='sprl_rem_tch_btn'):
+                supabase.table('erp_users').delete().eq('id', _opts[_sel]).execute()
+                st.success(f'{_sel} removed successfully.')
+                st.rerun()
+        else:
+            st.info('No teachers found.')
