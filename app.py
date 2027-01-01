@@ -1088,33 +1088,6 @@ elif page == "CCTV":
         cols[i % 2].info(f"📹 **{cam}** — ● RTSP Ready")
 
 # --- SPRL FULL ADMISSION FORM START ---
-
-from supabase import create_client
-
-@st.cache_resource
-def _get_erp_photos_admin_client():
-    url = st.secrets.get("SUPABASE_URL")
-    key = st.secrets.get("SUPABASE_SERVICE_ROLE_KEY")
-    if not url or not key:
-        return None
-    return create_client(url, key)
-
-def upload_erp_photo(supabase, file_path: str, data: bytes, content_type: str = "image/jpeg") -> str:
-    opts = {"content-type": content_type}
-    try:
-        supabase.storage.from_("erp-photos").upload(file_path, data, opts)
-        client = supabase
-    except Exception:
-        admin_client = _get_erp_photos_admin_client()
-        if admin_client is None:
-            raise
-        admin_client.storage.from_("erp-photos").upload(file_path, data, opts)
-        client = admin_client
-    public_url = client.storage.from_("erp-photos").get_public_url(file_path)
-    if isinstance(public_url, dict):
-        return public_url.get("publicUrl") or public_url.get("public_url") or ""
-    return str(public_url)
-
 def render_sprl_admission_form(supabase):
     st.subheader("New Student Admission Form")
     photo_file = st.file_uploader("Upload Student Photo (JPG/PNG/WEBP)", type=["jpg", "jpeg", "png", "webp"], key="sprl_adm_photo")
@@ -1131,7 +1104,7 @@ def render_sprl_admission_form(supabase):
         above_class_5 = class_name in ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
         c7, c8 = st.columns(2)
         student_aadhaar = c7.text_input("Student Aadhaar Number (12 digits)", max_chars=12)
-        apaar_label = "APAAR ID (Required above Class 5) *" if above_class_5 else "APAAR ID (Optional for Class 5 and below)"
+        apaar_label = "APAAR ID (Required for Class 6 and above) *" if above_class_5 else "APAAR ID (Optional for Class 5 and below)"
         apaar_id = c8.text_input(apaar_label, max_chars=12)
         st.markdown("#### 2. Parents / Guardian Information")
         p1, p2, p3 = st.columns(3)
@@ -1146,13 +1119,15 @@ def render_sprl_admission_form(supabase):
         address = st.text_area("Full Residential Address *")
         a1, a2, a3 = st.columns(3)
         emergency_contact = a1.text_input("Emergency Contact Number")
-        previous_school = a2.text_input("Previous School Name")
-        tc_number = a3.text_input("TC Number")
+        prev_label = "Previous School Name (Required for Class 6 and above) *" if above_class_5 else "Previous School Name (Optional)"
+        tc_label = "TC / Transfer Certificate Number (Required for Class 6 and above) *" if above_class_5 else "TC / Transfer Certificate Number (Optional)"
+        previous_school = a2.text_input(prev_label)
+        tc_number = a3.text_input(tc_label)
         if st.form_submit_button("Submit Admission Form", type="primary"):
             if not student_name.strip() or not father_name.strip() or not father_phone.strip() or not mother_name.strip() or not address.strip():
                 st.error("Please fill all required (*) fields.")
-            elif above_class_5 and not apaar_id.strip():
-                st.error(f"APAAR ID is required for {class_name}.")
+            elif above_class_5 and (not apaar_id.strip() or not previous_school.strip() or not tc_number.strip()):
+                st.error(f"APAAR ID, Previous School Name, and TC Number are required for {class_name}.")
             else:
                 photo_url = None
                 if photo_file is not None:
