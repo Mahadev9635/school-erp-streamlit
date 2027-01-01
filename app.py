@@ -223,6 +223,10 @@ if not st.session_state.user:
                     elif a_pass != a_pass2:
                         st.error("Passwords do not match.")
                     else:
+                        st.markdown(
+                        "<div style=\"background:linear-gradient(90deg,#0B2545 0%,#1D4E89 100%);color:#FFFFFF;padding:18px 22px;border-radius:14px;border-left:6px solid #D97706;margin-bottom:16px;\"><div style=\"font-size:1.55rem;font-weight:800;line-height:1.2;color:#FFFFFF;\">SPRL Convent School</div><div style=\"font-size:1rem;font-weight:600;color:#FDE68A;margin-top:4px;\">Surendra Prakash Ramratan Lal Convent School - Academic ERP Portal</div></div>",
+                        unsafe_allow_html=True,
+                        )
                         supabase.table("erp_users").insert({
                             "username": a_user,
                             "full_name": a_name.strip(),
@@ -236,18 +240,6 @@ if not st.session_state.user:
                         st.success("Admin account created! Now sign in.")
                         st.rerun()
         else:
-            pass
-
-st.markdown(
-    """
-    <div style="background:linear-gradient(90deg,#0B2545 0%,#1D4E89 100%);color:#FFFFFF;padding:18px 22px;border-radius:14px;border-left:6px solid #D97706;margin-bottom:16px;">
-      <div style="font-size:1.55rem;font-weight:800;line-height:1.2;color:#FFFFFF;">?? SPRL Convent School</div>
-      <div style="font-size:1rem;font-weight:600;color:#FDE68A;margin-top:4px;">Surendra Prakash Ramratan Lal Convent School ? Academic ERP Portal</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
             st.markdown(
                 "<div style=\"background:linear-gradient(90deg,#0B2545 0%,#1D4E89 100%);color:#FFFFFF;padding:18px 22px;border-radius:14px;border-left:6px solid #D97706;margin-bottom:16px;\"><div style=\"font-size:1.55rem;font-weight:800;line-height:1.2;color:#FFFFFF;\">SPRL Convent School</div><div style=\"font-size:1rem;font-weight:600;color:#FDE68A;margin-top:4px;\">Surendra Prakash Ramratan Lal Convent School - Academic ERP Portal</div></div>",
                 unsafe_allow_html=True,
